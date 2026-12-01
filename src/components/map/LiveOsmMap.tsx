@@ -278,7 +278,7 @@ function getConnectorRoadCoordinates(): [number, number][] {
   function roadLocalToLngLat(xM: number, zM: number): [number, number] {
     const colX = xM * Math.cos(roadAngle) + zM * Math.sin(roadAngle);
     const colZ = -xM * Math.sin(roadAngle) + zM * Math.cos(roadAngle);
-    return localToLngLat(colX, colZ);
+    return localToLngLat(colX, colZ, NERQIVA_COORDS, 0);
   }
 
   // Starts from pPrev and passes through pRoad, creating an unbroken join at the junction node
