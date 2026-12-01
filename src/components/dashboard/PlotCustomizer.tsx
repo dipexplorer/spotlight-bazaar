@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowUpCircle,
+  Bike,
   Building2,
   Car,
   Check,
@@ -14,6 +15,7 @@ import {
   ExternalLink,
   Flag,
   Flame,
+  Gauge,
   Layers,
   Lightbulb,
   Loader2,
@@ -834,8 +836,8 @@ export function PlotCustomizer({
                           </div>
                         )}
                         {preset.id === "palms" && (
-                          <div className="w-full h-full rounded bg-gradient-to-b from-[#064e3b] to-[#022c22] border border-emerald-500/30 flex items-center justify-center gap-2">
-                            <span className="text-xl">🌴</span>
+                          <div className="w-full h-full rounded bg-[#063a2c] border border-emerald-500/30 flex items-center justify-center gap-2">
+                            <Trees className="w-4 h-4 text-emerald-300" />
                             <span className="text-[10px] font-bold text-emerald-200">PALMS</span>
                           </div>
                         )}
@@ -893,25 +895,25 @@ export function PlotCustomizer({
                         )}
                         {preset.id === "scooter" && (
                           <div className="w-full h-full flex items-center justify-center gap-2">
-                            <span className="text-2xl">🛵</span>
+                            <Bike className="w-4 h-4 text-amber-400" />
                             <span className="text-[10px] font-bold text-amber-300">EXPRESS</span>
                           </div>
                         )}
                         {preset.id === "sedan" && (
                           <div className="w-full h-full flex items-center justify-center gap-2">
-                            <span className="text-2xl">🚗</span>
+                            <Car className="w-4 h-4 text-slate-300" />
                             <span className="text-[10px] font-bold text-slate-300">EXECUTIVE</span>
                           </div>
                         )}
                         {preset.id === "cyber" && (
-                          <div className="w-full h-full rounded bg-gradient-to-r from-neutral-900 via-cyan-950/40 to-neutral-900 border border-cyan-500/40 flex items-center justify-center gap-2 shadow-inner">
-                            <span className="text-xl">🏎️</span>
+                          <div className="w-full h-full rounded bg-[#0c1b22] border border-cyan-500/35 flex items-center justify-center gap-2">
+                            <Gauge className="w-4 h-4 text-cyan-300" />
                             <span className="text-[10px] font-mono font-bold text-cyan-300">CYBER EV</span>
                           </div>
                         )}
                         {preset.id === "bikestand" && (
                           <div className="w-full h-full flex items-center justify-center gap-2">
-                            <span className="text-2xl">🚲</span>
+                            <Bike className="w-4 h-4 text-emerald-300" />
                             <span className="text-[10px] font-bold text-emerald-300">BIKE RACK</span>
                           </div>
                         )}
@@ -1080,7 +1082,7 @@ export function PlotCustomizer({
             <button
               type="submit"
               disabled={savingStyle || !hasUnsavedChanges}
-              className="min-h-[40px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:bg-neutral-800 disabled:text-neutral-500 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+              className="min-h-[40px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:bg-neutral-800 disabled:text-neutral-400 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               {savingStyle ? (
                 <>

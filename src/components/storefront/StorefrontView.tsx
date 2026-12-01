@@ -36,24 +36,7 @@ import {
 } from "@/lib/utils";
 import { PortfolioLightbox } from "@/components/storefront/PortfolioLightbox";
 import { WhatsAppStickyCTA } from "@/components/storefront/WhatsAppStickyCTA";
-
-function InstagramIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-    </svg>
-  );
-}
+import { InstagramIcon } from "@/components/ui/BrandIcons";
 
 interface StorefrontViewProps {
   initialStorefront: BusinessStorefront | null;
@@ -136,7 +119,7 @@ export function StorefrontView({ initialStorefront, slug }: StorefrontViewProps)
         {/* Hero Header Section */}
         <section className="flex flex-col gap-3.5 pt-1">
           <div className="flex items-start gap-3.5 sm:gap-4">
-            <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-500/25 via-neutral-900 to-black p-0.5 shadow-[0_0_24px_rgba(245,158,11,0.2)] shrink-0 overflow-hidden flex items-center justify-center">
+            <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#111114] border border-white/10 shrink-0 overflow-hidden flex items-center justify-center shadow-lg">
               {storefront.logo_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -337,7 +320,7 @@ export function StorefrontView({ initialStorefront, slug }: StorefrontViewProps)
         </section>
 
         {/* Immersive 3D Street Location Banner */}
-        <section className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#0c0c10] via-[#121218] to-amber-950/20 border border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-md">
+        <section className="p-4 sm:p-5 rounded-2xl bg-[#111114] border border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
               <Compass className="w-5 h-5" />
@@ -353,7 +336,7 @@ export function StorefrontView({ initialStorefront, slug }: StorefrontViewProps)
           </div>
           <Link
             href={`/?city=${storefront.city_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}&shop=${storefront.slug}`}
-            className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 shrink-0"
+            className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors active:scale-95 shrink-0"
           >
             <span>Fly to 3D Plot</span>
             <ArrowRight className="w-3.5 h-3.5" />

@@ -3,12 +3,13 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
+  --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   --color-canvas-bg: #09090b;
-  --color-canvas-surface: #121215;
-  --color-canvas-elevated: #1a1a1f;
+  --color-canvas-surface: #111114;
+  --color-canvas-elevated: #18181d;
   --color-canvas-border: #26262b;
-  --color-neon-crimson: #ff1744;
-  --color-neon-rose: #f43f5e;
   --color-accent-amber: #f59e0b;
   --color-accent-emerald: #10b981;
 }
@@ -30,17 +31,29 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  caret-color: #f43f5e;
+  caret-color: #f59e0b;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
 }
 
 ::selection {
-  background: rgba(244, 63, 94, 0.35);
-  color: #ffffff;
+  background: rgba(245, 158, 11, 0.28);
+  color: #fef3c7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
 }
 
 /* Tabular numerals for stats and rates */
