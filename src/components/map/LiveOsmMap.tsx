@@ -937,43 +937,10 @@ export function LiveOsmMap({
     cities.find((c) => c.slug === "guwahati" || c.name.toLowerCase() === "guwahati") ||
     cities[0];
 
-  const [liveStorefronts, setLiveStorefronts] = useState<BusinessStorefront[]>(storefronts);
-  useEffect(() => {
-    setLiveStorefronts(storefronts);
-  }, [storefronts]);
-
-  useEffect(() => {
-    let active = true;
-    const refreshFromBoot = async () => {
-      try {
-        const res = await fetch("/api/boot", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as { storefronts?: BusinessStorefront[] };
-        if (active && Array.isArray(data.storefronts) && data.storefronts.length > 0) {
-          setLiveStorefronts(data.storefronts);
-        }
-      } catch {
-        // Keep current storefronts if offline
-      }
-    };
-    refreshFromBoot();
-    const onFocus = () => refreshFromBoot();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") refreshFromBoot();
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      active = false;
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, []);
-
   // Sole verified real listing fallback: Nerqiva Studio
   const nerqivaBusiness: BusinessStorefront = useMemo(
     () =>
-      liveStorefronts.find((b) => b.slug === "nerqiva-studio") || {
+      storefronts.find((b) => b.slug === "nerqiva-studio") || {
         id: "nerqiva-studio",
         slug: "nerqiva-studio",
         name: "Nerqiva Studio",
@@ -998,15 +965,15 @@ export function LiveOsmMap({
         total_leads: 12,
         created_at: new Date().toISOString(),
       },
-    [liveStorefronts]
+    [storefronts]
   );
 
   // Normalized list of all real live storefronts on the map (scales automatically as new businesses join!)
   const allLiveStorefronts: BusinessStorefront[] = useMemo(() => {
-    const valid = liveStorefronts.filter((b) => typeof b.lat === "number" && typeof b.lon === "number");
+    const valid = storefronts.filter((b) => typeof b.lat === "number" && typeof b.lon === "number");
     const hasNerqiva = valid.some((b) => b.slug === "nerqiva-studio");
     return hasNerqiva ? valid : [nerqivaBusiness, ...valid];
-  }, [liveStorefronts, nerqivaBusiness]);
+  }, [storefronts, nerqivaBusiness]);
 
   // Flatten all currently active (non-expired) live street broadcasts across India
   const liveBroadcastEntries: LiveBroadcastEntry[] = useMemo(() => {
@@ -2677,8 +2644,8 @@ export function LiveOsmMap({
             </div>
             <div style="margin-top:-8px;padding:2px 8px;border-radius:9999px;background:rgba(8,11,18,0.92);border:1px solid rgba(245,158,11,0.6);box-shadow:0 6px 20px rgba(0,0,0,0.8);display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);z-index:3;">
               <span style="width:5px;height:5px;border-radius:9999px;background:#f59e0b;box-shadow:0 0 6px #f59e0b;"></span>
-              <span style="font-size:11px;font-weight:800;color:#fef08a;letter-spacing:0.02em;">${nerqivaBusiness.city_name || "Guwahati"}</span>
-              <span style="font-size:9px;font-weight:700;padding:0.5px 4px;border-radius:9999px;background:rgba(245,158,11,0.2);color:#fde047;border:1px solid rgba(245,158,11,0.35);">L${nerqivaBusiness.plot_level || 1}</span>
+              <span style="font-size:11px;font-weight:800;color:#fef08a;letter-spacing:0.02em;">Guwahati</span>
+              <span style="font-size:9px;font-weight:700;padding:0.5px 4px;border-radius:9999px;background:rgba(245,158,11,0.2);color:#fde047;border:1px solid rgba(245,158,11,0.35);">L1</span>
             </div>
           `;
           beaconEl.onclick = () => {
@@ -2982,7 +2949,7 @@ export function LiveOsmMap({
         if (guwahatiBeaconMarkerRef.current) {
           const bel = guwahatiBeaconMarkerRef.current.getElement();
           if (bel) {
-            if (z >= 9.5 || isWalkModeRef.current) {
+            if (z >= 11.5 || isWalkModeRef.current) {
               bel.style.display = "none";
             } else {
               bel.style.display = "flex";
@@ -2996,9 +2963,9 @@ export function LiveOsmMap({
           const compactEl = el.querySelector<HTMLElement>("[data-lod='compact']");
           const fullEl = el.querySelector<HTMLElement>("[data-lod='full']");
 
-          // Tier 1 (< 9.5): WebGL beacons & city pin handle national view.
-          // Walk Mode: Hide HTML card so 3D street exploration is unobstructed.
-          if (z < 9.5 || isWalkModeRef.current) {
+          // Tier 1 (< 9.5): WebGL beacons only — hide HTML card completely!
+          // Tier 4 (>= 19.9 or Walk Mode): Hide HTML card so 3D architectural facade signage shines unobstructed!
+          if (z < 9.5 || z >= 19.9 || isWalkModeRef.current) {
             el.style.visibility = "hidden";
             el.style.pointerEvents = "none";
           } else if (z < 14.8) {
@@ -3008,15 +2975,8 @@ export function LiveOsmMap({
             m.setOffset([0, -14]);
             if (compactEl) compactEl.style.display = "flex";
             if (fullEl) fullEl.style.display = "none";
-          } else if (z >= 19.9) {
-            // Tier 4 (>= 19.9 close-up 3D view): Keep interactive compact badge above roof so plot stays clickable!
-            el.style.visibility = "visible";
-            el.style.pointerEvents = "auto";
-            m.setOffset([0, -54]);
-            if (compactEl) compactEl.style.display = "flex";
-            if (fullEl) fullEl.style.display = "none";
           } else {
-            // Tier 3 (14.8 – 19.8): Full flagship card (or compact pill in crowded colonies, expanding on hover)
+            // Tier 3 (14.8 – 19.8): In multi-plot colonies, use crisp compact roof pills to prevent overlapping cards (expands on hover!)
             el.style.visibility = "visible";
             el.style.pointerEvents = "auto";
             const isCrowded = el.dataset.crowded === "1";
@@ -3761,13 +3721,13 @@ export function LiveOsmMap({
       const compactEl = cardEl.querySelector<HTMLElement>("[data-lod='compact']");
       const fullEl = cardEl.querySelector<HTMLElement>("[data-lod='full']");
       let initOffsetY = hasCloseNeighbor ? -54 : -96;
-      if (currZoom < 9.5 || isWalkModeRef.current) {
+      if (currZoom < 9.5 || currZoom >= 19.9 || isWalkModeRef.current) {
         cardEl.style.visibility = "hidden";
         cardEl.style.pointerEvents = "none";
       } else if (currZoom < 14.8) {
         initOffsetY = -14;
         if (compactEl) compactEl.style.display = "flex";
-      } else if (currZoom >= 19.9 || hasCloseNeighbor) {
+      } else if (hasCloseNeighbor) {
         initOffsetY = -54;
         if (compactEl) compactEl.style.display = "flex";
       } else {
