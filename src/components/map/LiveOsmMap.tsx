@@ -957,6 +957,8 @@ export function LiveOsmMap({
         instagram_handle: "nerqivastudio",
         website_url: "https://www.nerqivastudio.in/",
         starting_price: "Builds from ₹11,000",
+        logo_url: "/brand/nerqiva-logo.png",
+        portfolio: [],
         is_verified: true,
         is_featured: true,
         total_views: 48,
@@ -4536,19 +4538,6 @@ export function LiveOsmMap({
               </div>
             )}
 
-            {/* Install App Quick Action (Header) */}
-            {!isStandalone && (
-              <button
-                type="button"
-                onClick={handleTriggerInstall}
-                title="Install Spotlight Bazaar as Desktop/Mobile App"
-                className="hidden xl:flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-neutral-200 hover:text-white font-medium text-xs border border-white/5 transition-all drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
-              >
-                <Download className="w-3.5 h-3.5 text-amber-400" />
-                <span>Install App</span>
-              </button>
-            )}
-
             {/* My Business Dashboard Link */}
             <Link
               href="/dashboard"
@@ -4827,8 +4816,22 @@ export function LiveOsmMap({
               {/* Status Row */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
-                    <Store className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-[#0a0c10] border border-white/10 flex items-center justify-center text-amber-400 shrink-0 overflow-hidden">
+                    {activeStreetBusiness.logo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={
+                          activeStreetBusiness.logo_url === "/mascot.jpg"
+                            ? "/brand/nerqiva-logo.png"
+                            : activeStreetBusiness.logo_url
+                        }
+                        alt={activeStreetBusiness.name}
+                        decoding="sync"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Store className="w-5 h-5" />
+                    )}
                   </div>
                   <div className="flex flex-col text-left min-w-0">
                     <div className="flex items-center gap-1.5">

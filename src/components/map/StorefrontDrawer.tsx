@@ -165,8 +165,10 @@ export function StorefrontDrawer({ storefront, onClose }: StorefrontDrawerProps)
                 {storefront.logo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={storefront.logo_url === "/mascot.jpg" ? "/mascot-avatar.png" : storefront.logo_url}
+                    src={storefront.logo_url === "/mascot.jpg" ? "/brand/nerqiva-logo.png" : storefront.logo_url}
                     alt={storefront.name}
+                    decoding="sync"
+                    loading="eager"
                     className="w-full h-full object-cover rounded-xl"
                   />
                 ) : (

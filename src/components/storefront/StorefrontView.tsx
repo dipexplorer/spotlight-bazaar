@@ -372,20 +372,22 @@ export function StorefrontView({ initialStorefront, slug }: StorefrontViewProps)
           </section>
         )}
 
-        {/* Portfolio Showcase Gallery */}
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-neutral-400">
-              Selected Work ({storefront.portfolio?.length || 0})
-            </h2>
-            <span className="text-[11px] text-neutral-400">Tap to enlarge</span>
-          </div>
+        {/* Portfolio Showcase Gallery (rendered only when legacy gallery items exist) */}
+        {storefront.portfolio && storefront.portfolio.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-neutral-400">
+                Selected Work ({storefront.portfolio.length})
+              </h2>
+              <span className="text-[11px] text-neutral-400">Tap to enlarge</span>
+            </div>
 
-          <PortfolioLightbox
-            portfolio={storefront.portfolio || []}
-            businessName={storefront.name}
-          />
-        </section>
+            <PortfolioLightbox
+              portfolio={storefront.portfolio}
+              businessName={storefront.name}
+            />
+          </section>
+        )}
 
         {/* Trust Guarantee Banner */}
         <section className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-3 text-xs text-neutral-300">

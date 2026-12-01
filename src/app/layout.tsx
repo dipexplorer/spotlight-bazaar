@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Spotlight Bazaar | India's Open Business Street",
   description: "Discover curated local wedding photographers, cafes, freelancers, and businesses across India on an open interactive map.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://spotlightbazaar.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://spotlightbazaar.in"),
   openGraph: {
     title: "Spotlight Bazaar | India's Open Business Street",
     description: "Discover verified local businesses, explore rates, and connect instantly on WhatsApp.",
@@ -13,7 +13,10 @@ export const metadata: Metadata = {
     type: "website",
   },
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/mascot-avatar.png", type: "image/png" },
+    ],
     apple: "/mascot-avatar.png",
   },
   manifest: "/manifest.webmanifest",

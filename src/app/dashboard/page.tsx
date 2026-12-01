@@ -24,7 +24,6 @@ import {
   Plus,
   Save,
   ShieldCheck,
-  Star,
   Store,
   Trash2,
   X,
@@ -82,10 +81,10 @@ export default function DashboardPage() {
   const [instagram, setInstagram] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [logoUrl, setLogoUrl] = useState<string>("");
 
   const [saving, setSaving] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -110,13 +109,9 @@ export default function DashboardPage() {
     setInstagram(selectedBiz.instagram_handle || "");
     setWebsiteUrl(selectedBiz.website_url || "");
     setGoogleMapsUrl(selectedBiz.google_maps_url || "");
-    const existingPhotos =
-      selectedBiz.portfolio && selectedBiz.portfolio.length > 0
-        ? selectedBiz.portfolio.map((p) => p.image_url).filter(Boolean)
-        : selectedBiz.logo_url
-          ? [selectedBiz.logo_url]
-          : [];
-    setPhotos(existingPhotos);
+    setLogoUrl(
+      selectedBiz.logo_url === "/mascot.jpg" ? "/brand/nerqiva-logo.png" : selectedBiz.logo_url || ""
+    );
     setDeleteConfirmName("");
   }, [selectedBiz]);
 
@@ -237,6 +232,8 @@ export default function DashboardPage() {
           instagram_handle: instagram,
           website_url: websiteUrl,
           google_maps_url: googleMapsUrl,
+          logo_url: logoUrl || null,
+          clear_portfolio: true,
         }),
       });
 
@@ -249,7 +246,7 @@ export default function DashboardPage() {
         setBusinesses((prev) =>
           prev.map((b) =>
             b.id === selectedBiz.id
-              ? { ...b, ...data.business, analytics: b.analytics }
+              ? { ...b, ...data.business, portfolio: [], analytics: b.analytics }
               : b
           )
         );
@@ -262,32 +259,7 @@ export default function DashboardPage() {
     }
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !selectedBiz || !accessToken) return;
-    if (photos.length + files.length > 6) {
-      setErrorMsg("Maximum 6 photos allowed per storefront.");
-      return;
-    }
-
-    setUploadingPhoto(true);
-    setErrorMsg(null);
-    try {
-      const compressed: string[] = [];
-      for (let i = 0; i < files.length; i++) {
-        compressed.push(await compressImage(files[i]));
-      }
-      const nextPhotos = [...photos, ...compressed];
-      await persistPhotos(nextPhotos);
-    } catch {
-      setErrorMsg("Failed to upload photo. Please try JPG, PNG, or WebP.");
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = "";
-    }
-  };
-
-  const persistPhotos = async (nextPhotos: string[]) => {
+  const persistLogo = async (nextLogo: string | null) => {
     if (!selectedBiz || !accessToken) return;
     setSaving(true);
     setErrorMsg(null);
@@ -298,39 +270,55 @@ export default function DashboardPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ portfolio_images: nextPhotos }),
+        body: JSON.stringify({ logo_url: nextLogo, clear_portfolio: true }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update photos.");
+      if (!res.ok) throw new Error(data.error || "Failed to update brand logo.");
 
-      if (data.business) {
-        setBusinesses((prev) =>
-          prev.map((b) =>
-            b.id === selectedBiz.id
-              ? { ...b, ...data.business, analytics: b.analytics }
-              : b
-          )
-        );
-      }
-      showSuccess("Storefront photos updated in CDN storage.");
+      const savedLogo =
+        (data.business?.logo_url as string | null | undefined) ?? nextLogo ?? "";
+      setLogoUrl(savedLogo || "");
+      setBusinesses((prev) =>
+        prev.map((b) =>
+          b.id === selectedBiz.id
+            ? {
+                ...b,
+                ...(data.business || {}),
+                logo_url: savedLogo || undefined,
+                portfolio: [],
+                analytics: b.analytics,
+              }
+            : b
+        )
+      );
+      showSuccess(nextLogo ? "Brand logo updated live across Spotlight Bazaar." : "Brand logo cleared.");
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to update photos.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update brand logo.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSetCover = (idx: number) => {
-    if (idx <= 0 || idx >= photos.length) return;
-    const reordered = [photos[idx], ...photos.filter((_, i) => i !== idx)];
-    setPhotos(reordered);
-    persistPhotos(reordered);
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedBiz || !accessToken) return;
+
+    setUploadingLogo(true);
+    setErrorMsg(null);
+    try {
+      const compressed = await compressImage(file);
+      await persistLogo(compressed);
+    } catch {
+      setErrorMsg("Failed to upload brand logo. Please try JPG, PNG, or WebP.");
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = "";
+    }
   };
 
-  const handleRemovePhoto = (idx: number) => {
-    const nextPhotos = photos.filter((_, i) => i !== idx);
-    setPhotos(nextPhotos);
-    persistPhotos(nextPhotos);
+  const handleRemoveLogo = () => {
+    setLogoUrl("");
+    persistLogo(null);
   };
 
   const handleToggleStatus = async () => {
@@ -601,11 +589,24 @@ export default function DashboardPage() {
 
             {/* Business Header + Quick Live Links */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white truncate">
-                    {selectedBiz.name}
-                  </h1>
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#0a0c10] border border-neutral-800 p-0.5 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+                  {logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={logoUrl}
+                      alt={`${selectedBiz.name} brand logo`}
+                      className="w-full h-full object-cover rounded-[14px]"
+                    />
+                  ) : (
+                    <Store className="w-5 h-5 text-amber-400" />
+                  )}
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white truncate">
+                      {selectedBiz.name}
+                    </h1>
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                       selectedBiz.status === "active"
@@ -649,6 +650,7 @@ export default function DashboardPage() {
                     </>
                   )}
                 </p>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -790,9 +792,68 @@ export default function DashboardPage() {
               })}
             </div>
 
-            {/* TAB 1: DETAILS & LINKS */}
+            {/* TAB 1: DETAILS & BRAND LOGO */}
             {activeTab === "details" && (
               <form onSubmit={handleSaveDetails} className="space-y-5">
+                <div className="p-4 rounded-2xl bg-[#121215] border border-neutral-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-14 h-14 rounded-2xl bg-[#0a0c10] border border-neutral-800 p-0.5 shrink-0 overflow-hidden flex items-center justify-center">
+                      {logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={logoUrl}
+                          alt={`${selectedBiz.name} logo`}
+                          className="w-full h-full object-cover rounded-[14px]"
+                        />
+                      ) : (
+                        <Store className="w-5 h-5 text-amber-400" />
+                      )}
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-medium text-neutral-100">Brand Logo</div>
+                      <p className="text-xs text-neutral-400">
+                        Only your square brand mark appears on your 3D storefront card.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label
+                      htmlFor="dash-logo-upload"
+                      className="min-h-[40px] px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-medium text-neutral-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                          <span>Uploading…</span>
+                        </>
+                      ) : (
+                        <>
+                          <ImagePlus className="w-3.5 h-3.5 text-amber-400" />
+                          <span>{logoUrl ? "Change Logo" : "Upload Logo"}</span>
+                        </>
+                      )}
+                      <input
+                        id="dash-logo-upload"
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingLogo || saving}
+                        onChange={handleLogoUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                    {logoUrl && (
+                      <button
+                        type="button"
+                        disabled={saving || uploadingLogo}
+                        onClick={handleRemoveLogo}
+                        className="min-h-[40px] px-3 rounded-xl bg-neutral-900 hover:bg-red-500/15 border border-neutral-800 hover:border-red-500/35 text-xs text-neutral-400 hover:text-red-300 transition-colors"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label htmlFor="dash-name" className="block text-sm font-medium text-neutral-100">
@@ -858,7 +919,7 @@ export default function DashboardPage() {
                 <div className="space-y-1.5">
                   <label htmlFor="dash-description" className="block text-sm font-medium text-neutral-100">
                     About Your Business{" "}
-                    <span className="text-xs font-normal text-neutral-400">(Shown on full portfolio page)</span>
+                    <span className="text-xs font-normal text-neutral-400">(Shown on storefront page)</span>
                   </label>
                   <textarea
                     id="dash-description"
@@ -1059,7 +1120,7 @@ export default function DashboardPage() {
                 coinAudit={
                   selectedBiz.coin_audit ||
                   computeEarnedBazaarCoins({
-                    photosCount: photos.length,
+                    photosCount: 0,
                     hasWebsite: Boolean(selectedBiz.website_url),
                     hasGoogleMaps: Boolean(selectedBiz.google_maps_url),
                     hasDescription: Boolean(

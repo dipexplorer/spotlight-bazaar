@@ -196,8 +196,27 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       });
     }
 
-    // Optional portfolio images update (uploads new base64 photos to Supabase Storage CDN)
-    let uploadedUrls: string[] | null = null;
+    // Brand Logo update (only image asset belonging to a storefront)
+    if ("logo_url" in body) {
+      if (body.logo_url === null || body.logo_url === "") {
+        updates.logo_url = null;
+      } else if (typeof body.logo_url === "string") {
+        const rawLogo = body.logo_url.trim();
+        if (supabase && rawLogo.startsWith("data:image/")) {
+          updates.logo_url = await uploadStorefrontImage(
+            supabase,
+            String(existing.slug || id),
+            rawLogo,
+            0
+          );
+        } else {
+          updates.logo_url = rawLogo;
+        }
+      }
+    }
+
+    // Optional legacy portfolio clear / empty
+    let uploadedUrls: string[] | null = body.clear_portfolio === true ? [] : null;
     if (Array.isArray(body.portfolio_images)) {
       const rawList = body.portfolio_images
         .slice(0, 6)
@@ -212,7 +231,9 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       } else {
         uploadedUrls = rawList;
       }
-      updates.logo_url = uploadedUrls?.[0] || null;
+      if (!("logo_url" in updates)) {
+        updates.logo_url = uploadedUrls?.[0] || null;
+      }
     }
 
     // Anti-cheat server-side Bazaar Coin verification for Level 2 / Level 3 architectural upgrades
