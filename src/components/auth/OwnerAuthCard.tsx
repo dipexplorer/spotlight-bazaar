@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,14 +23,35 @@ export function OwnerAuthCard({
   redirectNext = "/dashboard",
   onAuthenticated,
 }: OwnerAuthCardProps) {
-  const [mode, setMode] = useState<"signin" | "signup" | "magic">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "magic" | "reset">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!sbUrl || !sbKey) return;
+    let active = true;
+    fetch(`${sbUrl}/auth/v1/settings`, { headers: { apikey: sbKey } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { external?: { google?: boolean } } | null) => {
+        if (active && data?.external?.google === true) {
+          setGoogleAuthEnabled(true);
+        }
+      })
+      .catch(() => {
+        // Keep Google button hidden if auth settings check fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,16 +71,19 @@ export function OwnerAuthCard({
     setInfoMsg(null);
 
     try {
-      if (mode === "magic") {
-        const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const { error } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: {
-            emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
-          },
+      if (mode === "magic" || mode === "reset") {
+        const res = await fetch("/api/auth/email-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: mode === "reset" ? "recovery" : "magiclink",
+            email: cleanEmail,
+            redirectNext,
+          }),
         });
-        if (error) throw error;
-        setInfoMsg(`Sign-in link sent to ${cleanEmail}. Open the link in your inbox to continue.`);
+        const payload = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+        if (!res.ok) throw new Error(payload.error || "Could not send email.");
+        setInfoMsg(payload.message || `Email sent to ${cleanEmail}. Check your inbox.`);
         return;
       }
 
@@ -69,27 +93,21 @@ export function OwnerAuthCard({
       }
 
       if (mode === "signup") {
-        const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
-          },
+        const res = await fetch("/api/auth/email-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "signup",
+            email: cleanEmail,
+            password,
+            redirectNext,
+          }),
         });
-        if (error) throw error;
-
-        if (data.session && data.user) {
-          onAuthenticated?.({
-            id: data.user.id,
-            email: data.user.email || cleanEmail,
-            accessToken: data.session.access_token,
-          });
-        } else {
-          setInfoMsg(
-            `Account created for ${cleanEmail}. Check your email to confirm, then sign in.`
-          );
-        }
+        const payload = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+        if (!res.ok) throw new Error(payload.error || "Could not create account.");
+        setInfoMsg(
+          payload.message || `Verification email sent to ${cleanEmail}. Open the email to confirm.`
+        );
         return;
       }
 
@@ -226,14 +244,29 @@ export function OwnerAuthCard({
           </div>
         </div>
 
-        {mode !== "magic" && (
+        {mode !== "magic" && mode !== "reset" && (
           <div className="space-y-1.5">
-            <label
-              htmlFor={compact ? "inline-auth-password" : "auth-password"}
-              className="block text-sm font-medium text-neutral-100"
-            >
-              Password <span className="text-amber-400">*</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={compact ? "inline-auth-password" : "auth-password"}
+                className="block text-sm font-medium text-neutral-100"
+              >
+                Password <span className="text-amber-400">*</span>
+              </label>
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("reset");
+                    setErrorMsg(null);
+                    setInfoMsg(null);
+                  }}
+                  className="text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <div className="relative flex items-center">
               <input
                 id={compact ? "inline-auth-password" : "auth-password"}
@@ -268,6 +301,8 @@ export function OwnerAuthCard({
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Please wait…</span>
             </>
+          ) : mode === "reset" ? (
+            <span>Send Reset Link</span>
           ) : mode === "magic" ? (
             <>
               <Wand2 className="w-4 h-4" />
@@ -281,42 +316,46 @@ export function OwnerAuthCard({
         </button>
       </form>
 
-      <div className="relative flex items-center py-0.5">
-        <div className="flex-1 border-t border-neutral-800" />
-        <span className="px-3 text-[11px] font-medium text-neutral-400">or</span>
-        <div className="flex-1 border-t border-neutral-800" />
-      </div>
+      {googleAuthEnabled && (
+        <>
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-1 border-t border-neutral-800" />
+            <span className="px-3 text-[11px] font-medium text-neutral-400">or</span>
+            <div className="flex-1 border-t border-neutral-800" />
+          </div>
 
-      <button
-        type="button"
-        onClick={handleGoogleSignIn}
-        disabled={googleLoading}
-        className="w-full min-h-[46px] px-4 rounded-xl bg-[#121215] hover:bg-neutral-800/80 border border-neutral-800 text-neutral-100 text-sm font-medium flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-60"
-      >
-        {googleLoading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#EA4335"
-              d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.48-3.48C18.14 1.44 15.36.25 12 .25 7.31.25 3.26 2.94 1.29 6.86l4.05 3.14C6.31 7.12 8.93 5.04 12 5.04z"
-            />
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.72 2.89c2.17-2.01 3.7-4.96 3.7-8.71z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.34 14.01a7.07 7.07 0 0 1 0-4.01L1.29 6.86A11.97 11.97 0 0 0 0 12c0 1.94.46 3.77 1.29 5.14l4.05-3.13z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23.75c3.24 0 5.96-1.07 7.95-2.91l-3.72-2.89c-1.07.72-2.45 1.15-4.23 1.15-3.07 0-5.69-2.08-6.66-4.96l-4.05 3.13C3.26 21.06 7.31 23.75 12 23.75z"
-            />
-          </svg>
-        )}
-        <span>Continue with Google</span>
-      </button>
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={googleLoading}
+            className="w-full min-h-[46px] px-4 rounded-xl bg-[#121215] hover:bg-neutral-800/80 border border-neutral-800 text-neutral-100 text-sm font-medium flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-60"
+          >
+            {googleLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.48-3.48C18.14 1.44 15.36.25 12 .25 7.31.25 3.26 2.94 1.29 6.86l4.05 3.14C6.31 7.12 8.93 5.04 12 5.04z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.72 2.89c2.17-2.01 3.7-4.96 3.7-8.71z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.34 14.01a7.07 7.07 0 0 1 0-4.01L1.29 6.86A11.97 11.97 0 0 0 0 12c0 1.94.46 3.77 1.29 5.14l4.05-3.13z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23.75c3.24 0 5.96-1.07 7.95-2.91l-3.72-2.89c-1.07.72-2.45 1.15-4.23 1.15-3.07 0-5.69-2.08-6.66-4.96l-4.05 3.13C3.26 21.06 7.31 23.75 12 23.75z"
+                />
+              </svg>
+            )}
+            <span>Continue with Google</span>
+          </button>
+        </>
+      )}
     </div>
   );
 }

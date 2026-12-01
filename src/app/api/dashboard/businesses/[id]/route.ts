@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createServerClient } from "@/lib/supabase/server";
 import { getAuthenticatedUserFromRequest } from "@/lib/supabase/auth";
 import { uploadStorefrontImage } from "@/lib/supabase/storage";
@@ -507,6 +508,12 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
           progressPct,
         },
       } as typeof refreshed & { coin_audit: unknown };
+    }
+
+    const targetSlug = String((enrichedBusiness as { slug?: unknown }).slug || existing.slug || "");
+    revalidatePath("/");
+    if (targetSlug) {
+      revalidatePath(`/b/${targetSlug}`);
     }
 
     return NextResponse.json({ success: true, business: enrichedBusiness });

@@ -5,6 +5,9 @@ import { createServerClient } from "@/lib/supabase/server";
 import { BusinessStorefront } from "@/types";
 import { StorefrontView } from "@/components/storefront/StorefrontView";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -37,15 +40,6 @@ async function getStorefront(slug: string): Promise<BusinessStorefront | null> {
             ? rawItem.active_posts.filter((p) => new Date(p.expires_at).getTime() > nowMs)
             : [],
         };
-        if (item.slug === "nerqiva-studio") {
-          return {
-            ...item,
-            lat: 26.20624167049662,
-            lon: 91.72925728895483,
-            pincode: "781030",
-            website_url: "https://www.nerqivastudio.in/",
-          };
-        }
         return item;
       }
     } catch {

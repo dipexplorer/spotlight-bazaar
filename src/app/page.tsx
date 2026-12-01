@@ -3,6 +3,9 @@ import { createServerClient } from "@/lib/supabase/server";
 import { BusinessStorefront } from "@/types";
 import { MapWrapper } from "@/components/map/MapWrapper";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 async function getInitialStorefronts(): Promise<BusinessStorefront[]> {
   const supabase = createServerClient();
   if (supabase) {
@@ -37,19 +40,7 @@ async function getInitialStorefronts(): Promise<BusinessStorefront[]> {
               : [],
           }));
         const hasNerqiva = filtered.some((b) => b.slug === "nerqiva-studio");
-        return hasNerqiva
-          ? filtered.map((b) =>
-              b.slug === "nerqiva-studio"
-                ? {
-                    ...b,
-                    lat: 26.20624167049662,
-                    lon: 91.72925728895483,
-                    pincode: "781030",
-                    website_url: "https://www.nerqivastudio.in/",
-                  }
-                : b
-            )
-          : [...getStorefronts(), ...filtered];
+        return hasNerqiva ? filtered : [...getStorefronts(), ...filtered];
       }
     } catch {
       // Fallback to seeds

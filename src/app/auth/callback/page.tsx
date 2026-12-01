@@ -15,6 +15,8 @@ function AuthCallbackContent() {
     const nextRaw = searchParams.get("next") || "/dashboard";
     const safeNext = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/dashboard";
     const code = searchParams.get("code");
+    const tokenHash = searchParams.get("token_hash");
+    const otpType = searchParams.get("type");
 
     const finishAuth = async () => {
       if (!supabase) {
@@ -23,6 +25,20 @@ function AuthCallbackContent() {
       }
 
       try {
+        if (tokenHash && otpType) {
+          const validType =
+            otpType === "recovery" || otpType === "signup" || otpType === "magiclink"
+              ? otpType
+              : "email";
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: validType,
+          });
+          if (error) throw error;
+          router.replace(otpType === "recovery" ? "/reset-password" : safeNext);
+          return;
+        }
+
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) throw error;

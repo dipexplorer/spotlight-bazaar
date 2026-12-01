@@ -50,19 +50,7 @@ export async function GET() {
               : [],
           }));
         const hasNerqiva = filtered.some((b) => b.slug === "nerqiva-studio");
-        storefrontsList = hasNerqiva
-          ? filtered.map((b) =>
-              b.slug === "nerqiva-studio"
-                ? {
-                    ...b,
-                    lat: 26.20624167049662,
-                    lon: 91.72925728895483,
-                    pincode: "781030",
-                    website_url: "https://www.nerqivastudio.in/",
-                  }
-                : b
-            )
-          : [...getStorefronts(), ...filtered];
+        storefrontsList = hasNerqiva ? filtered : [...getStorefronts(), ...filtered];
       }
     } catch {
       // Fallback to seed data seamlessly if DB is unreachable
