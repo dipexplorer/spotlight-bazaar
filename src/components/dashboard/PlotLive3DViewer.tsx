@@ -332,7 +332,7 @@ export function PlotLive3DViewer({
           title="3/4 Street View"
           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
             activePreset === "hero"
-              ? "bg-amber-500 text-neutral-950 shadow-sm"
+              ? "bg-amber-500 text-amber-950 shadow-sm"
               : "text-neutral-400 hover:text-white"
           }`}
         >
@@ -344,7 +344,7 @@ export function PlotLive3DViewer({
           title="Front Elevation"
           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
             activePreset === "front"
-              ? "bg-amber-500 text-neutral-950 shadow-sm"
+              ? "bg-amber-500 text-amber-950 shadow-sm"
               : "text-neutral-400 hover:text-white"
           }`}
         >
@@ -356,7 +356,7 @@ export function PlotLive3DViewer({
           title="Top Isometric"
           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
             activePreset === "top"
-              ? "bg-amber-500 text-neutral-950 shadow-sm"
+              ? "bg-amber-500 text-amber-950 shadow-sm"
               : "text-neutral-400 hover:text-white"
           }`}
         >

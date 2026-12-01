@@ -191,7 +191,7 @@ export function OwnerAuthCard({
               }}
               className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                 active
-                  ? "bg-amber-500 text-neutral-950"
+                  ? "bg-amber-500 text-amber-950"
                   : "text-neutral-300 hover:text-white"
               }`}
             >
@@ -294,7 +294,7 @@ export function OwnerAuthCard({
         <button
           type="submit"
           disabled={loading}
-          className="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-neutral-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+          className="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
         >
           {loading ? (
             <>

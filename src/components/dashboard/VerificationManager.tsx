@@ -246,7 +246,7 @@ export function VerificationManager({
             <button
               type="button"
               onClick={() => setShowResubmitForm(true)}
-              className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-2 transition-colors"
+              className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs flex items-center gap-2 transition-colors"
             >
               <FileCheck className="w-4 h-4" />
               <span>Resubmit with Correct Proof</span>
@@ -402,7 +402,7 @@ export function VerificationManager({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[46px] px-6 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-neutral-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50 shadow-lg shadow-cyan-950/50"
+                  className="min-h-[46px] px-6 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-cyan-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50 shadow-lg shadow-cyan-950/50"
                 >
                   {submitting ? (
                     <>

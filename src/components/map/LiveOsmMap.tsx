@@ -5083,7 +5083,7 @@ export function LiveOsmMap({
             <button
               type="button"
               onClick={() => setShowIosInstallGuide(false)}
-              className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center transition-all shadow-[0_2px_12px_rgba(245,158,11,0.3)] active:scale-[0.98]"
+              className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs flex items-center justify-center transition-all shadow-[0_2px_12px_rgba(245,158,11,0.3)] active:scale-[0.98]"
             >
               Got it
             </button>

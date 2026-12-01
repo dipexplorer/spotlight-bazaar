@@ -30,6 +30,10 @@ yarn-error.log*
 reels_output/
 *.mp4
 test_upload.jpg
+CLAUDE_VIDEO_PROMPT.md
+spotlight_bazaar_reel_cover.png
+video_remotion
+video_studio/
 
 # vercel
 .vercel

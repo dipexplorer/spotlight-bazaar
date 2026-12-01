@@ -124,7 +124,7 @@ export function LiveBroadcastsDrawer({
             onClick={() => setFilter("all")}
             className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold border transition-colors ${
               filter === "all"
-                ? "bg-amber-500 text-neutral-950 border-amber-500"
+                ? "bg-amber-500 text-amber-950 border-amber-500"
                 : "bg-[#121215] border-neutral-800 text-neutral-300 hover:text-white"
             }`}
           >
@@ -171,7 +171,7 @@ export function LiveBroadcastsDrawer({
               </div>
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-xs transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Post a Broadcast from Dashboard</span>

@@ -294,7 +294,11 @@ export function BroadcastManager({
           <button
             type="submit"
             disabled={submitting || activePosts.length >= 3 || title.trim().length < 4}
-            className="min-h-[46px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:bg-neutral-800 disabled:text-neutral-400 disabled:cursor-not-allowed text-neutral-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+            className={`min-h-[46px] px-5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors ${
+              submitting || activePosts.length >= 3 || title.trim().length < 4
+                ? "bg-neutral-800 text-neutral-400 cursor-not-allowed"
+                : "bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-amber-950"
+            }`}
           >
             {submitting ? (
               <>

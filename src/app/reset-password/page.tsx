@@ -105,7 +105,7 @@ export default function ResetPasswordPage() {
               </div>
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-sm transition-colors"
+                className="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-sm transition-colors"
               >
                 Go to Sign In
               </Link>
@@ -179,7 +179,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-neutral-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 {submitting ? (
                   <>

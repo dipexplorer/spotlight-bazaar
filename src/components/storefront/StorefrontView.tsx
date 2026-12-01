@@ -336,7 +336,7 @@ export function StorefrontView({ initialStorefront, slug }: StorefrontViewProps)
           </div>
           <Link
             href={`/?city=${storefront.city_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}&shop=${storefront.slug}`}
-            className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors active:scale-95 shrink-0"
+            className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors active:scale-95 shrink-0"
           >
             <span>Fly to 3D Plot</span>
             <ArrowRight className="w-3.5 h-3.5" />

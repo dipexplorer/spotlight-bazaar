@@ -195,7 +195,7 @@ export function ClaimPlotModal({ accessToken, onClose, onPlotClaimed }: ClaimPlo
                 <button
                   type="submit"
                   disabled={searching}
-                  className="min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-50 shrink-0 shadow-sm"
+                  className="min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-amber-950 font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-50 shrink-0 shadow-sm"
                 >
                   {searching ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -263,7 +263,7 @@ export function ClaimPlotModal({ accessToken, onClose, onPlotClaimed }: ClaimPlo
                                 setSelectedTarget(biz);
                                 setErrorMsg(null);
                               }}
-                              className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-neutral-950 font-bold text-xs transition-all shadow-sm"
+                              className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-amber-950 font-bold text-xs transition-all shadow-sm"
                             >
                               Claim This Plot
                             </button>
@@ -342,7 +342,7 @@ export function ClaimPlotModal({ accessToken, onClose, onPlotClaimed }: ClaimPlo
               <button
                 type="submit"
                 disabled={claiming || phoneInput.length < 10}
-                className="min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-neutral-950 font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50 shadow-sm"
+                className="min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-amber-950 font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50 shadow-sm"
               >
                 {claiming ? (
                   <>

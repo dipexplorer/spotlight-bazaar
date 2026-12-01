@@ -65,7 +65,7 @@ function AuthCallbackContent() {
           <p className="text-sm text-neutral-400">{errorMsg}</p>
           <Link
             href="/login"
-            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-sm transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-sm transition-colors"
           >
             Back to Sign In
           </Link>

@@ -739,7 +739,7 @@ export default function AdminLeadsPage() {
               <button
                 type="submit"
                 disabled={unlocking}
-                className="w-full min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-60"
+                className="w-full min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-60"
               >
                 {unlocking ? (
                   <>
@@ -807,7 +807,7 @@ export default function AdminLeadsPage() {
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs transition-colors shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add Business</span>
@@ -1137,7 +1137,7 @@ export default function AdminLeadsPage() {
                           <button
                             type="button"
                             onClick={() => openLeadDrawer(lead, "outreach")}
-                            className="min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-neutral-950 font-bold text-xs inline-flex items-center gap-1 transition-all shadow-sm"
+                            className="min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-amber-950 font-bold text-xs inline-flex items-center gap-1 transition-all shadow-sm"
                           >
                             <Zap className="w-3.5 h-3.5" />
                             <span>Outreach</span>
@@ -1357,7 +1357,7 @@ export default function AdminLeadsPage() {
                                 type="button"
                                 onClick={() => openLeadDrawer(lead, "outreach")}
                                 title="Outreach Intelligence"
-                                className="min-h-[36px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs inline-flex items-center gap-1 transition-colors"
+                                className="min-h-[36px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs inline-flex items-center gap-1 transition-colors"
                               >
                                 <Zap className="w-3.5 h-3.5" />
                                 <span>Outreach</span>
@@ -1531,7 +1531,7 @@ export default function AdminLeadsPage() {
                       type="button"
                       disabled={updatingId === selectedLead.businessId}
                       onClick={() => handleReviewVerification(selectedLead, true)}
-                      className="min-h-[38px] px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition-colors shadow-lg"
+                      className="min-h-[38px] px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-cyan-950 font-bold text-xs flex items-center gap-1.5 transition-colors shadow-lg"
                     >
                       <ShieldCheck className="w-4 h-4" />
                       <span>Approve &amp; Grant Verified Checkmark</span>
@@ -2074,7 +2074,7 @@ export default function AdminLeadsPage() {
                   type="submit"
                   form="edit-lead-form"
                   disabled={savingEdit}
-                  className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
+                  className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
                 >
                   {savingEdit ? (
                     <>
@@ -2249,7 +2249,7 @@ export default function AdminLeadsPage() {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
+                  className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
                 >
                   {creating ? (
                     <>

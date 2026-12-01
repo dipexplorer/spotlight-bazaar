@@ -470,7 +470,7 @@ export function PlotCustomizer({
                 type="button"
                 disabled={upgrading}
                 onClick={() => handleUpgradeBuilding(canUpgradeLevel)}
-                className="shrink-0 min-h-[36px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-neutral-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="shrink-0 min-h-[36px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-amber-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 {upgrading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -538,7 +538,7 @@ export function PlotCustomizer({
                     onClick={() => setPreviewLevel(lvl)}
                     className={`min-h-[26px] px-2 rounded text-[10px] font-bold tabular-nums transition-colors ${
                       active
-                        ? "bg-amber-500 text-neutral-950"
+                        ? "bg-amber-500 text-amber-950"
                         : "text-neutral-400 hover:text-white"
                     }`}
                   >
@@ -595,7 +595,7 @@ export function PlotCustomizer({
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-2 px-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-all ${
                     active
-                      ? "bg-amber-500 text-neutral-950 font-bold shadow-md shadow-amber-950/20"
+                      ? "bg-amber-500 text-amber-950 font-bold shadow-md shadow-amber-950/20"
                       : "text-neutral-400 hover:text-white hover:bg-neutral-800/60"
                   }`}
                 >
@@ -1082,7 +1082,11 @@ export function PlotCustomizer({
             <button
               type="submit"
               disabled={savingStyle || !hasUnsavedChanges}
-              className="min-h-[40px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:bg-neutral-800 disabled:text-neutral-400 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className={`min-h-[40px] px-5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors ${
+                savingStyle || !hasUnsavedChanges
+                  ? "bg-neutral-800 text-neutral-400 cursor-not-allowed"
+                  : "bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-amber-950"
+              }`}
             >
               {savingStyle ? (
                 <>
@@ -1165,7 +1169,7 @@ export function PlotCustomizer({
                       type="button"
                       disabled={claimingDaily}
                       onClick={handleClaimDailyBonus}
-                      className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 disabled:opacity-50 text-neutral-950 font-bold text-[11px] inline-flex items-center gap-1 transition-all"
+                      className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 disabled:opacity-50 text-amber-950 font-bold text-[11px] inline-flex items-center gap-1 transition-all"
                     >
                       {claimingDaily ? (
                         <Loader2 className="w-3 h-3 animate-spin" />

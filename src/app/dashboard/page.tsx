@@ -433,7 +433,7 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
               <Link
                 href="/login?next=/dashboard"
-                className="w-full sm:w-auto min-h-[46px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-sm flex items-center justify-center transition-colors"
+                className="w-full sm:w-auto min-h-[46px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-sm flex items-center justify-center transition-colors"
               >
                 Sign In to Dashboard
               </Link>
@@ -483,7 +483,7 @@ export default function DashboardPage() {
             </button>
             <Link
               href="/register"
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold text-xs transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-semibold text-xs transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add Plot</span>
@@ -539,7 +539,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowClaimModal(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-sm transition-colors"
               >
                 <Store className="w-4 h-4" />
                 <span>Claim Existing Registered Plot</span>
@@ -1055,7 +1055,7 @@ export default function DashboardPage() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-neutral-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                    className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                   >
                     {saving ? (
                       <>
@@ -1220,7 +1220,13 @@ export default function DashboardPage() {
                           selectedBiz.name.trim().toLowerCase()
                       }
                       onClick={handleDeletePlot}
-                      className="min-h-[44px] px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-neutral-800 disabled:text-neutral-500 disabled:cursor-not-allowed text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      className={`min-h-[44px] px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors ${
+                        deleting ||
+                        deleteConfirmName.trim().toLowerCase() !==
+                          selectedBiz.name.trim().toLowerCase()
+                          ? "bg-neutral-800 text-neutral-400 cursor-not-allowed"
+                          : "bg-red-600 hover:bg-red-500 text-white"
+                      }`}
                     >
                       {deleting ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
