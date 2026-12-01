@@ -69,6 +69,7 @@ import {
   createStreetNeighborhood,
   StreetNeighborhood,
 } from "@/components/map3d/streetNeighborhood";
+import { osmRoadSpline } from "@/components/map3d/osmRoadSpline";
 import {
   createRoadTrafficSystem,
   RoadTrafficSystem,
@@ -253,41 +254,22 @@ function localToLngLat(
   return [lngLat.lng, lngLat.lat];
 }
 
-// Generates seamless, continuous OpenStreetMap road coordinates connecting Nerqiva Studio to the road network
+// Generates seamless, continuous OpenStreetMap road coordinates matching the exact 3D osmRoadSpline
 function getConnectorRoadCoordinates(): [number, number][] {
-  const pPrev: [number, number] = [91.72779858112335, 26.20633219646298];
-  const pRoad: [number, number] = NEAREST_ROAD_COORDS; // [91.72838062047958, 26.206399578544207]
-  const { length: totalLength, angle: roadAngle } = computeRoadConnector(NERQIVA_COORDS, NEAREST_ROAD_COORDS);
-
-  const startOffset = 10.0;
-  const curveStartM = 45.0;
-  const curveLen = totalLength - curveStartM;
-  const delta = 18.605 * (Math.PI / 180);
-  const S = curveLen * Math.tan(delta);
-
-  function getRoadCenterline(zCurr: number) {
-    if (zCurr <= curveStartM) {
-      return { x: 0, z: zCurr };
-    }
-    const u = Math.min(1.0, Math.max(0.0, (zCurr - curveStartM) / curveLen));
-    const x = S * u * u * (u - 1);
-    const z = (1 - u) * curveStartM + u * totalLength;
-    return { x, z };
-  }
+  const { angle: roadAngle } = computeRoadConnector(NERQIVA_COORDS, NEAREST_ROAD_COORDS);
 
   function roadLocalToLngLat(xM: number, zM: number): [number, number] {
     const colX = xM * Math.cos(roadAngle) + zM * Math.sin(roadAngle);
     const colZ = -xM * Math.sin(roadAngle) + zM * Math.cos(roadAngle);
-    return localToLngLat(colX, colZ, NERQIVA_COORDS, 0);
+    return localToLngLat(colX, colZ, NERQIVA_COORDS, 0.25);
   }
 
-  // Starts from pPrev and passes through pRoad, creating an unbroken join at the junction node
-  const coords: [number, number][] = [pPrev, pRoad];
-  const steps = 40;
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const zCurr = totalLength - t * (totalLength - startOffset);
-    const pt = getRoadCenterline(zCurr);
+  const coords: [number, number][] = [];
+  const maxS = Math.min(osmRoadSpline.totalLength, 150);
+  const steps = 60;
+  for (let i = steps; i >= 0; i--) {
+    const s = (i / steps) * maxS;
+    const pt = osmRoadSpline.getPoseAtDistance(s).position;
     coords.push(roadLocalToLngLat(pt.x, pt.z));
   }
   return coords;
