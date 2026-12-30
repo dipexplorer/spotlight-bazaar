@@ -74,6 +74,13 @@ import {
   createRoadTrafficSystem,
   RoadTrafficSystem,
 } from "@/components/map3d/roadTrafficSystem";
+import { applySceneAtmosphereLights, getProceduralEnvMap } from "@/components/map3d/pbrMaterials";
+import { createSelectiveBloomOverlay, SelectiveBloomOverlay } from "@/components/map3d/selectiveBloom";
+import { createPlanarReflectionPass, PlanarReflectionPass } from "@/components/map3d/planarReflection";
+import {
+  BackgroundMotionBlurOverlay,
+  createBackgroundMotionBlurOverlay,
+} from "@/components/map3d/backgroundMotionBlur";
 import {
   formatWebsiteDisplay,
   getGoogleMapsUrl,
@@ -97,6 +104,7 @@ import {
   SnappedPlotPlacement,
 } from "@/lib/geo/plotSnapper";
 import { StorefrontDialogueModal } from "@/components/map3d/StorefrontDialogueModal";
+import { VirtualJoystick } from "@/components/map3d/VirtualJoystick";
 import { bazaarAudio } from "@/lib/audio/bazaarAudio";
 import * as THREE from "three";
 import {
@@ -281,7 +289,7 @@ const INDIA_MAX_BOUNDS: [[number, number], [number, number]] = [
   [55.0, 0.0],
   [110.0, 42.0],
 ];
-const INDIA_MIN_ZOOM = 4.0;
+const INDIA_MIN_ZOOM = 3.1;
 
 interface IndiaGeoData {
   landGeoJSON: GeoJSON.Feature<GeoJSON.MultiPolygon>;
@@ -490,12 +498,12 @@ export function LiveOsmMap({
       const isDay = weather?.isDay ?? !isDark;
 
       const fogColor = isDark
-        ? "#060d1a"
+        ? "#071633"
         : isOvercast
           ? "#cbd5e1"
           : weather?.visuals.fogColor || "#e0f2fe";
       const skyColor = isDark
-        ? "#020617"
+        ? "#030b1e"
         : isOvercast
           ? "#94a3b8"
           : weather?.visuals.skyColor || "#0284c7";
@@ -534,7 +542,7 @@ export function LiveOsmMap({
           : isOvercast
             ? "#64748b"
             : (weather?.visuals.skyColor || "#0284c7");
-      const starIntensity = isDark ? 0.85 : isNationalOrbit ? 0.35 : 0.0;
+      const starIntensity = isDark ? 0.95 : isNationalOrbit ? 0.35 : 0.0;
 
       (map as any).setFog?.({
         range: [near, far],
@@ -638,6 +646,7 @@ export function LiveOsmMap({
   const [isWalking, setIsWalking] = useState(false);
   const [isSprint, setIsSprint] = useState(false);
   const pressedKeysRef = useRef<Set<string>>(new Set());
+  const joystickVectorRef = useRef<{ forward: number; strafe: number }>({ forward: 0, strafe: 0 });
   const shiftHeldRef = useRef<boolean>(false);
   const walkBearingRef = useRef<number>(101.293);
   const isProgrammaticCamRef = useRef<boolean>(false);
@@ -820,12 +829,17 @@ export function LiveOsmMap({
       if (!map) return;
 
       const keys = pressedKeysRef.current;
-      const forward = keys.has("KeyW") || keys.has("ArrowUp");
-      const backward = keys.has("KeyS") || keys.has("ArrowDown");
-      const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft") || keys.has("KeyQ");
-      const turnRight = keys.has("KeyD") || keys.has("ArrowRight") || keys.has("KeyE");
+      const joy = joystickVectorRef.current;
+      const joyFwd = Math.abs(joy.forward) > 0.12 ? joy.forward : 0;
+      const joyStrafe = Math.abs(joy.strafe) > 0.12 ? joy.strafe : 0;
 
-      if (!forward && !backward && !turnLeft && !turnRight) {
+      const keyFwd = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
+      const keyTurn = (keys.has("KeyD") || keys.has("ArrowRight") || keys.has("KeyE") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") || keys.has("KeyQ") ? 1 : 0);
+
+      const moveAxis = Math.max(-1, Math.min(1, keyFwd + joyFwd));
+      const turnAxis = Math.max(-1, Math.min(1, keyTurn + joyStrafe));
+
+      if (moveAxis === 0 && turnAxis === 0) {
         if (isWalkingRef.current) {
           isWalkingRef.current = false;
           setIsWalking(false);
@@ -834,14 +848,13 @@ export function LiveOsmMap({
       }
 
       const MAX_RADIUS = 160;
-      const isRun = shiftHeldRef.current || isSprint;
+      const isRun = shiftHeldRef.current || isSprint || Math.abs(joyFwd) > 0.85;
       const moveSpeed = isRun ? 11.5 : 6.2; // meters/sec
       const turnSpeed = isRun ? 120 : 92; // deg/sec
 
       // Keep camera bearing synced if user previously orbited with mouse
       let nextBearing = map.getBearing();
-      if (turnLeft) nextBearing -= turnSpeed * dt;
-      if (turnRight) nextBearing += turnSpeed * dt;
+      if (turnAxis !== 0) nextBearing += turnAxis * turnSpeed * dt;
       walkBearingRef.current = nextBearing;
 
       // Character heading ALWAYS matches camera bearing (back to camera, eyes pointing straight ahead!)
@@ -850,18 +863,17 @@ export function LiveOsmMap({
       let nextX = playerLocalPosRef.current.x;
       let nextZ = playerLocalPosRef.current.z;
 
-      if (forward || backward) {
+      if (moveAxis !== 0) {
         footstepCadenceRef.current += dt * (isRun ? 1.6 : 1.0);
         if (footstepCadenceRef.current >= 0.42) {
           footstepCadenceRef.current = 0;
           bazaarAudio.playFootstep();
         }
 
-        const dirSign = forward ? 1 : -1;
         const fwdColX = Math.sin(nextHeading);
         const fwdColZ = Math.cos(nextHeading);
-        const candX = nextX + dirSign * moveSpeed * dt * fwdColX;
-        const candZ = nextZ + dirSign * moveSpeed * dt * fwdColZ;
+        const candX = nextX + moveAxis * moveSpeed * dt * fwdColX;
+        const candZ = nextZ + moveAxis * moveSpeed * dt * fwdColZ;
 
         if (Math.hypot(candX, candZ) <= MAX_RADIUS) {
           nextX = candX;
@@ -905,6 +917,7 @@ export function LiveOsmMap({
 
   const handleStopMove = useCallback(() => {
     pressedKeysRef.current.clear();
+    joystickVectorRef.current = { forward: 0, strafe: 0 };
     if (walkRafRef.current !== null) {
       cancelAnimationFrame(walkRafRef.current);
       walkRafRef.current = null;
@@ -912,6 +925,47 @@ export function LiveOsmMap({
     isWalkingRef.current = false;
     setIsWalking(false);
   }, []);
+
+  const handleJoystickMove = useCallback(
+    (vec: { forward: number; strafe: number }) => {
+      joystickVectorRef.current = vec;
+      const active = Math.abs(vec.forward) > 0.12 || Math.abs(vec.strafe) > 0.12;
+      if (!active) {
+        if (pressedKeysRef.current.size === 0) {
+          if (walkRafRef.current !== null) {
+            cancelAnimationFrame(walkRafRef.current);
+            walkRafRef.current = null;
+          }
+          isWalkingRef.current = false;
+          setIsWalking(false);
+        }
+        return;
+      }
+      if (!isWalkModeRef.current) {
+        enterThirdPersonWalkMode(false);
+      }
+      if (walkRafRef.current === null) {
+        lastWalkFrameRef.current = performance.now();
+        const tick = (now: number) => {
+          const dt = Math.min(0.05, Math.max(0.004, (now - lastWalkFrameRef.current) / 1000));
+          lastWalkFrameRef.current = now;
+          stepThirdPersonFrame(dt);
+          const j = joystickVectorRef.current;
+          const keep =
+            pressedKeysRef.current.size > 0 || Math.abs(j.forward) > 0.12 || Math.abs(j.strafe) > 0.12;
+          if (keep) {
+            walkRafRef.current = requestAnimationFrame(tick);
+          } else {
+            walkRafRef.current = null;
+            isWalkingRef.current = false;
+            setIsWalking(false);
+          }
+        };
+        walkRafRef.current = requestAnimationFrame(tick);
+      }
+    },
+    [enterThirdPersonWalkMode, stepThirdPersonFrame]
+  );
 
   // Active city resolution: Defaults to Guwahati
   const currentCity =
@@ -1160,9 +1214,10 @@ export function LiveOsmMap({
     const hasPlaceDeepLink = Boolean(urlPlace && Number.isFinite(urlLat) && Number.isFinite(urlLon));
 
     // Cinematic GTA 6 Oblique Perspective (Towering Himalayas + 3D Terrain + Coastlines)
-    let initialCenter: [number, number] = [82.5, 21.5];
-    let initialZoom = 4.3;
-    let initialPitch = 42;
+    const isNarrowMobile = typeof window !== "undefined" && window.innerWidth < 640;
+    let initialCenter: [number, number] = isNarrowMobile ? [80.0, 22.0] : [82.5, 21.5];
+    let initialZoom = isNarrowMobile ? 3.35 : 4.3;
+    let initialPitch = isNarrowMobile ? 34 : 42;
     let initialBearing = -4;
 
     if (matchedDeepLinkShop) {
@@ -1215,6 +1270,11 @@ export function LiveOsmMap({
       setMapCenter(initialCenter);
     }
 
+    const mapPixelRatio =
+      typeof window !== "undefined"
+        ? Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2)
+        : 1;
+
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: isNightMode ? CARTO_DARK_MATTER_STYLE : CARTO_VOYAGER_STYLE,
@@ -1226,6 +1286,7 @@ export function LiveOsmMap({
       maxBounds: INDIA_MAX_BOUNDS,
       maxPitch: 85,
       maxZoom: 22,
+      pixelRatio: mapPixelRatio,
       attributionControl: false,
     });
     (window as any).__maplibreMap = map;
@@ -1247,18 +1308,22 @@ export function LiveOsmMap({
         try {
           const camera = new THREE.Camera();
           const scene = new THREE.Scene();
+          scene.environment = getProceduralEnvMap(isNightModeRef.current);
 
           // Warm radiant sunlight from southwest
           const sun = new THREE.DirectionalLight(0xfff7ed, 3.0);
           sun.position.set(50, 120, 50).normalize();
           scene.add(sun);
 
-          // Ambient light so all facades glow bright and clear
-          const amb = new THREE.AmbientLight(0xdbeafe, 1.6);
+          // Ambient & sky/ground hemisphere bounce light so vertical PBR facades & cars reflect depth
+          const amb = new THREE.AmbientLight(0xdbeafe, 1.35);
           scene.add(amb);
+          const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.75);
+          scene.add(hemi);
 
           (this as any).sun = sun;
           (this as any).amb = amb;
+          (this as any).hemi = hemi;
 
           // 3D ARCHITECTURAL GROUP (Nerqiva Studio Flagship Business Plot)
           const colonyGroup = new THREE.Group();
@@ -1293,11 +1358,14 @@ export function LiveOsmMap({
 
           // 6. Controllable 3D Player Character Avatar outside active walk anchor
           const playerScene = new THREE.Scene();
+          playerScene.environment = getProceduralEnvMap(isNightModeRef.current);
           const playerSun = new THREE.DirectionalLight(0xfff7ed, 3.0);
           playerSun.position.set(20, 40, 20);
           playerScene.add(playerSun);
-          const playerAmb = new THREE.AmbientLight(0xdbeafe, 1.6);
+          const playerAmb = new THREE.AmbientLight(0xdbeafe, 1.35);
           playerScene.add(playerAmb);
+          const playerHemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.65);
+          playerScene.add(playerHemi);
 
           const player3D = createPlayerCharacter3D();
           player3D.group.position.set(playerLocalPosRef.current.x, 0, playerLocalPosRef.current.z);
@@ -1306,10 +1374,11 @@ export function LiveOsmMap({
           (this as any).playerScene = playerScene;
           (this as any).playerSun = playerSun;
           (this as any).playerAmb = playerAmb;
+          (this as any).playerHemi = playerHemi;
           (this as any).player3D = player3D;
 
-          // 7. Living Indian Citizens & Ambient Pedestrian Simulation (Balanced & on sidewalks)
-          const pedestrianSystem = createPedestrianSystem(roadLength, 3.35, 18.0);
+          // 7. Living Indian Citizens & Ambient Pedestrian Simulation (GPU-Instanced on sidewalks)
+          const pedestrianSystem = createPedestrianSystem(roadLength, 3.8, 18.0);
           pedestrianSystem.group.rotation.y = roadAngle;
           colonyGroup.add(pedestrianSystem.group);
           (this as any).pedestrians = pedestrianSystem;
@@ -1346,15 +1415,27 @@ export function LiveOsmMap({
               scene: THREE.Scene;
               sun: THREE.DirectionalLight;
               amb: THREE.AmbientLight;
+              hemi: THREE.HemisphereLight;
               mesh: THREE.Group;
             }
           >();
-          (this as any).renderer = new THREE.WebGLRenderer({
+          const threeRenderer = new THREE.WebGLRenderer({
             canvas: m.getCanvas(),
             context: gl,
             antialias: true,
           });
-          (this as any).renderer.autoClear = false;
+          threeRenderer.autoClear = false;
+          threeRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+          threeRenderer.toneMappingExposure = 1.05;
+          (this as any).renderer = threeRenderer;
+          (this as any).selectiveBloom = createSelectiveBloomOverlay();
+          const planarRefl = createPlanarReflectionPass();
+          (this as any).planarRefl = planarRefl;
+          streetNeighborhood.setPlanarReflectionTexture(planarRefl.getTexture());
+          (this as any).bgMotionBlur = createBackgroundMotionBlurOverlay();
+          (this as any)._mbP0 = new THREE.Vector3();
+          (this as any)._mbP1 = new THREE.Vector3();
+          (this as any)._mbDeltaUv = new THREE.Vector2();
           console.log("[LiveOsmMap] custom3DLayer onAdd success!");
           (window as any).__custom3DSuccess = true;
           (window as any).__mapInstance = m;
@@ -1387,27 +1468,27 @@ export function LiveOsmMap({
         const delta = Math.min((now - ((this as any).lastFrameTime || now)) * 0.001, 0.05);
         (this as any).lastFrameTime = now;
 
-        // Update Three.js lighting in real-time to match Day/Night and Regional Weather
+        // Update Three.js lighting & PBR environment map in real-time to match Day/Night and Regional Weather
         const sunLight = (this as any).sun as THREE.DirectionalLight | undefined;
         const ambLight = (this as any).amb as THREE.AmbientLight | undefined;
+        const hemiLight = (this as any).hemi as THREE.HemisphereLight | undefined;
         const weather = currentWeatherRef.current;
         if (sunLight && ambLight) {
-          if (isNightModeRef.current) {
-            sunLight.color.setHex(0x38bdf8);
-            sunLight.intensity = 0.85;
-            ambLight.color.setHex(0x1e293b);
-            ambLight.intensity = 0.65;
-          } else if (weather?.visuals) {
-            sunLight.color.setHex(weather.visuals.sunColor);
-            sunLight.intensity = weather.visuals.sunIntensity;
-            ambLight.color.setHex(weather.visuals.ambientColor);
-            ambLight.intensity = weather.visuals.ambientIntensity;
-          } else {
-            sunLight.color.setHex(0xfff7ed);
-            sunLight.intensity = 3.0;
-            ambLight.color.setHex(0xdbeafe);
-            ambLight.intensity = 1.6;
-          }
+          applySceneAtmosphereLights(
+            { sun: sunLight, amb: ambLight, hemi: hemiLight },
+            isNightModeRef.current,
+            weather?.visuals
+          );
+        }
+        const playerSunLight = (this as any).playerSun as THREE.DirectionalLight | undefined;
+        const playerAmbLight = (this as any).playerAmb as THREE.AmbientLight | undefined;
+        const playerHemiLight = (this as any).playerHemi as THREE.HemisphereLight | undefined;
+        if (playerSunLight && playerAmbLight) {
+          applySceneAtmosphereLights(
+            { sun: playerSunLight, amb: playerAmbLight, hemi: playerHemiLight },
+            isNightModeRef.current,
+            weather?.visuals
+          );
         }
 
         // Smooth dynamic 3D <-> 2D altitude/zoom scaling (IndiaAgain contract)
@@ -1435,6 +1516,14 @@ export function LiveOsmMap({
             const currentVilla = colony.children.find((c) => c.name === "nerqiva_3d_villa");
             if (currentVilla) {
               colony.remove(currentVilla);
+              currentVilla.traverse((obj) => {
+                if ((obj as THREE.Mesh).isMesh) {
+                  const m = obj as THREE.Mesh;
+                  if (m.geometry && !m.geometry.userData?.sharedCached) m.geometry.dispose();
+                  if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+                  else m.material?.dispose();
+                }
+              });
             }
             const updatedVilla = createCategoryPlotMesh("tech-freelance", {
               plotLevel: pLevel,
@@ -1499,10 +1588,13 @@ export function LiveOsmMap({
             if (traffic) traffic.setWeatherMode(isRainingNow);
           }
 
-          // Dynamic Real-Time Day/Night Subsystem Synchronization (Streetlights, Headlights, Building Windows)
+          // Dynamic Real-Time Day/Night Subsystem Synchronization (Streetlights, Headlights, Building Windows, PBR Env)
           const isDarkNow = Boolean(isNightModeRef.current);
           if ((this as any)._lastIsDark !== isDarkNow) {
             (this as any)._lastIsDark = isDarkNow;
+            const envTex = getProceduralEnvMap(isDarkNow);
+            if ((this as any).scene) (this as any).scene.environment = envTex;
+            if ((this as any).playerScene) (this as any).playerScene.environment = envTex;
             if (streetNeighborhood) streetNeighborhood.setNightMode(isDarkNow);
             if (traffic) traffic.setNightMode(isDarkNow);
           }
@@ -1552,7 +1644,76 @@ export function LiveOsmMap({
         const ren = (this as any).renderer;
         if (ren) {
           ren.resetState();
+          const pRefl = (this as any).planarRefl as PlanarReflectionPass | undefined;
+          const snRef = (this as any).streetNeighborhood as StreetNeighborhood | undefined;
+          const isNightOrRain = isNightModeRef.current || Boolean(weather?.isRaining);
+          if (isNightOrRain && pRefl && colony && snRef && snRef.group.visible && currentZoom >= 14.3) {
+            pRefl.capture(
+              ren,
+              (this as any).scene,
+              cam,
+              colony,
+              gl.drawingBufferWidth,
+              gl.drawingBufferHeight,
+              0.015
+            );
+          }
+
           ren.render((this as any).scene, cam);
+
+          // Selective Background Directional Motion Blur (only during fast in-frustum sprint corridor)
+          const motionBlur = (this as any).bgMotionBlur as BackgroundMotionBlurOverlay | undefined;
+          const trafficRef = (this as any).traffic as RoadTrafficSystem | undefined;
+          if (motionBlur && trafficRef && trafficRef.group.visible && currentZoom >= 14.3) {
+            const autoState = trafficRef.getAutoMotionState();
+            if (autoState.speedRatio > 0.18) {
+              const p0 = ((this as any)._mbP0 as THREE.Vector3).copy(autoState.position).applyMatrix4(cam.projectionMatrix);
+              const inFrustum =
+                Math.abs(p0.x) <= 1.1 && Math.abs(p0.y) <= 1.1 && p0.z >= -1 && p0.z <= 1;
+              if (inFrustum) {
+                const p1 = ((this as any)._mbP1 as THREE.Vector3)
+                  .copy(autoState.position)
+                  .addScaledVector(autoState.forward, 4.5)
+                  .applyMatrix4(cam.projectionMatrix);
+                const deltaUv = ((this as any)._mbDeltaUv as THREE.Vector2).set(
+                  (p1.x - p0.x) * 0.5,
+                  (p1.y - p0.y) * 0.5
+                );
+                const len = deltaUv.length();
+                if (len > 1e-4) {
+                  const autoUv = ((this as any)._mbAutoUv ??= new THREE.Vector2()).set(
+                    p0.x * 0.5 + 0.5,
+                    p0.y * 0.5 + 0.5
+                  );
+                  deltaUv.divideScalar(len).multiplyScalar(0.014 * autoState.speedRatio);
+                  motionBlur.render(
+                    ren,
+                    (this as any).scene,
+                    cam,
+                    autoState.group,
+                    gl.drawingBufferWidth,
+                    gl.drawingBufferHeight,
+                    deltaUv,
+                    autoState.speedRatio * 0.44,
+                    autoUv
+                  );
+                }
+              }
+            }
+          }
+
+          const bloom = (this as any).selectiveBloom as SelectiveBloomOverlay | undefined;
+          if (bloom && isNightModeRef.current) {
+            bloom.render(
+              ren,
+              (this as any).scene,
+              cam,
+              gl.drawingBufferWidth,
+              gl.drawingBufferHeight,
+              0.52,
+              0.82
+            );
+          }
 
           // Render dynamic Category-Based 3D Plots for all other registered businesses across India (within ~4km of viewport)
           if (currentZoom >= 14.3) {
@@ -1563,6 +1724,7 @@ export function LiveOsmMap({
                 scene: THREE.Scene;
                 sun: THREE.DirectionalLight;
                 amb: THREE.AmbientLight;
+                hemi: THREE.HemisphereLight;
                 mesh: THREE.Group;
               }
             >;
@@ -1571,6 +1733,26 @@ export function LiveOsmMap({
             const baseScale = 1.0 * zoomFactor;
 
             if (plotCache && baseScale > 0.01) {
+              // Evict & dispose distant category plots beyond ~8km from viewport center
+              for (const [slug, cached] of plotCache.entries()) {
+                const st = allLiveStorefrontsRef.current.find((item) => item?.slug === slug);
+                if (
+                  !st ||
+                  Math.abs((st.lat ?? 0) - viewCenter.lat) > 0.08 ||
+                  Math.abs((st.lon ?? 0) - viewCenter.lng) > 0.08
+                ) {
+                  cached.mesh.traverse((obj) => {
+                    if ((obj as THREE.Mesh).isMesh) {
+                      const m = obj as THREE.Mesh;
+                      if (m.geometry && !m.geometry.userData?.sharedCached) m.geometry.dispose();
+                      if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+                      else m.material?.dispose();
+                    }
+                  });
+                  plotCache.delete(slug);
+                }
+              }
+
               for (const s of allLiveStorefrontsRef.current) {
                 if (!s || s.slug === "nerqiva-studio") continue;
                 if (typeof s.lat !== "number" || typeof s.lon !== "number") continue;
@@ -1604,11 +1786,14 @@ export function LiveOsmMap({
                 let entry = plotCache.get(s.slug);
                 if (!entry || entry.visualKey !== visualKey) {
                   const plotScene = new THREE.Scene();
+                  plotScene.environment = getProceduralEnvMap(isNightModeRef.current);
                   const pSun = new THREE.DirectionalLight(0xfff7ed, 3.0);
                   pSun.position.set(50, 120, 50).normalize();
                   plotScene.add(pSun);
-                  const pAmb = new THREE.AmbientLight(0xdbeafe, 1.6);
+                  const pAmb = new THREE.AmbientLight(0xdbeafe, 1.35);
                   plotScene.add(pAmb);
+                  const pHemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.72);
+                  plotScene.add(pHemi);
 
                   const plotMesh = createCategoryPlotMesh(s.category_id, {
                     plotLevel: pLevel,
@@ -1629,27 +1814,18 @@ export function LiveOsmMap({
                     scene: plotScene,
                     sun: pSun,
                     amb: pAmb,
+                    hemi: pHemi,
                     mesh: plotMesh,
                   };
                   plotCache.set(s.slug, entry);
                 }
 
-                if (isNightModeRef.current) {
-                  entry.sun.color.setHex(0x38bdf8);
-                  entry.sun.intensity = 0.85;
-                  entry.amb.color.setHex(0x1e293b);
-                  entry.amb.intensity = 0.65;
-                } else if (weather?.visuals) {
-                  entry.sun.color.setHex(weather.visuals.sunColor);
-                  entry.sun.intensity = weather.visuals.sunIntensity;
-                  entry.amb.color.setHex(weather.visuals.ambientColor);
-                  entry.amb.intensity = weather.visuals.ambientIntensity;
-                } else {
-                  entry.sun.color.setHex(0xfff7ed);
-                  entry.sun.intensity = 3.0;
-                  entry.amb.color.setHex(0xdbeafe);
-                  entry.amb.intensity = 1.6;
-                }
+                entry.scene.environment = getProceduralEnvMap(isNightModeRef.current);
+                applySceneAtmosphereLights(
+                  { sun: entry.sun, amb: entry.amb, hemi: entry.hemi },
+                  isNightModeRef.current,
+                  weather?.visuals
+                );
 
                 entry.mesh.scale.set(baseScale, baseScale, baseScale);
                 entry.mesh.rotation.y = bearingToThreeRotationY(facingBearing);
@@ -1677,21 +1853,13 @@ export function LiveOsmMap({
           if (p3d && pScene && (currentZoom >= 15.0 || isWalkModeRef.current)) {
             const pSun = (this as any).playerSun as THREE.DirectionalLight | undefined;
             const pAmb = (this as any).playerAmb as THREE.AmbientLight | undefined;
-            if (isNightModeRef.current) {
-              pSun?.color.setHex(0x38bdf8);
-              if (pSun) pSun.intensity = 0.85;
-              pAmb?.color.setHex(0x1e293b);
-              if (pAmb) pAmb.intensity = 0.65;
-            } else if (weather?.visuals) {
-              pSun?.color.setHex(weather.visuals.sunColor);
-              if (pSun) pSun.intensity = weather.visuals.sunIntensity;
-              pAmb?.color.setHex(weather.visuals.ambientColor);
-              if (pAmb) pAmb.intensity = weather.visuals.ambientIntensity;
-            } else {
-              pSun?.color.setHex(0xfff7ed);
-              if (pSun) pSun.intensity = 3.0;
-              pAmb?.color.setHex(0xdbeafe);
-              if (pAmb) pAmb.intensity = 1.6;
+            const pHemi = (this as any).playerHemi as THREE.HemisphereLight | undefined;
+            if (pSun && pAmb) {
+              applySceneAtmosphereLights(
+                { sun: pSun, amb: pAmb, hemi: pHemi },
+                isNightModeRef.current,
+                weather?.visuals
+              );
             }
 
             const walkOrigin = activeWalkOriginRef.current;
@@ -1715,6 +1883,16 @@ export function LiveOsmMap({
           }
         }
         map.triggerRepaint();
+      },
+      onRemove() {
+        (this as any).selectiveBloom?.dispose();
+        (this as any).planarRefl?.dispose();
+        (this as any).bgMotionBlur?.dispose();
+        (this as any).streetNeighborhood?.dispose();
+        (this as any).pedestrians?.dispose();
+        (this as any).traffic?.dispose();
+        (this as any).rain?.dispose();
+        (this as any).renderer?.dispose();
       },
     };
 
@@ -1744,11 +1922,11 @@ export function LiveOsmMap({
           applyDynamicWeatherFog(map.getZoom(), weather, isDark);
         } else {
           map.setSky({
-            "sky-color": "#020617",
-            "sky-horizon-blend": 0.60,
-            "horizon-color": "#0c1e3d",
-            "horizon-fog-blend": 0.50,
-            "fog-color": "#061126",
+            "sky-color": "#030b1e",
+            "sky-horizon-blend": 0.62,
+            "horizon-color": "#14356b",
+            "horizon-fog-blend": 0.52,
+            "fog-color": "#071633",
             "fog-ground-blend": 0.08,
           });
           applyDynamicWeatherFog(map.getZoom(), weather, isDark);
@@ -3389,7 +3567,8 @@ export function LiveOsmMap({
         const dt = Math.min(0.05, Math.max(0.004, (now - lastWalkFrameRef.current) / 1000));
         lastWalkFrameRef.current = now;
         stepThirdPersonFrame(dt);
-        if (pressedKeysRef.current.size > 0) {
+        const j = joystickVectorRef.current;
+        if (pressedKeysRef.current.size > 0 || Math.abs(j.forward) > 0.12 || Math.abs(j.strafe) > 0.12) {
           walkRafRef.current = requestAnimationFrame(tick);
         } else {
           walkRafRef.current = null;
@@ -4003,10 +4182,11 @@ export function LiveOsmMap({
       setFocusedStorefront(null);
       isFlightActiveRef.current = true;
       setIs3DMode(true);
+      const isNarrowMobile = typeof window !== "undefined" && window.innerWidth < 640;
       mapRef.current.flyTo({
-        center: [82.5, 21.5],
-        zoom: 4.3,
-        pitch: 42,
+        center: isNarrowMobile ? [80.0, 22.0] : [82.5, 21.5],
+        zoom: isNarrowMobile ? 3.35 : 4.3,
+        pitch: isNarrowMobile ? 34 : 42,
         bearing: -4,
         duration: 1400,
       });
@@ -4831,16 +5011,16 @@ export function LiveOsmMap({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-neutral-400 truncate mt-0.5">
-                      <span>
+                    <div className="flex items-center gap-1.5 sm:gap-2 text-xs text-neutral-400 mt-0.5 min-w-0">
+                      <span className="min-w-0 truncate">
                         {activeStreetBusiness.slug === "nerqiva-studio" ? "North Guwahati" : activeStreetBusiness.city_name}
                         {activeStreetBusiness.state_name ? `, ${activeStreetBusiness.state_name}` : ""}
                         {activeStreetBusiness.pincode ? ` · PIN ${activeStreetBusiness.pincode}` : ""}
                       </span>
-                      <span className="text-neutral-600">·</span>
+                      <span className="text-neutral-600 shrink-0">·</span>
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Live 3D Plot
+                        Live 3D<span className="hidden sm:inline"> Plot</span>
                       </span>
                     </div>
                   </div>
@@ -4877,17 +5057,17 @@ export function LiveOsmMap({
               </div>
 
               {/* Action Row */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={() => {
                     if (onStorefrontSelect) onStorefrontSelect(activeStreetBusiness);
                     bazaarAudio.playStorefrontChime();
                   }}
-                  className="flex-1 h-9 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-amber-950/30"
+                  className="flex-1 min-w-0 h-9 px-2.5 sm:px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-md shadow-amber-950/30 whitespace-nowrap"
                 >
-                  <Store className="w-4 h-4" />
-                  <span>View Storefront</span>
+                  <Store className="w-3.5 sm:w-4 h-3.5 sm:h-4 shrink-0" />
+                  <span className="truncate"><span className="hidden sm:inline">View </span>Storefront</span>
                 </button>
 
                 <button
@@ -4896,20 +5076,20 @@ export function LiveOsmMap({
                     const nextWalk = !isWalkMode;
                     if (nextWalk) {
                       enterThirdPersonWalkMode(true);
-                      showToast("🚶 3rd-Person POV · W/S move · A/D turn · Shift sprint");
+                      showToast("🚶 3rd-Person POV · Walk mode active");
                     } else {
                       handleStopMove();
                       handleResetCamera();
                     }
                   }}
-                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                  className={`h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap transition-all ${
                     isWalkMode
                       ? "bg-amber-500/20 text-amber-300 border border-amber-500/60 shadow-lg shadow-amber-500/20"
                       : "bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10"
                   }`}
                 >
-                  <Footprints className="w-4 h-4 text-amber-400" />
-                  <span>Walk (WASD)</span>
+                  <Footprints className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-amber-400 shrink-0" />
+                  <span>{isWalkMode ? "Exit" : "Walk"}<span className="hidden sm:inline"> (WASD)</span></span>
                 </button>
 
                 <button
@@ -4918,10 +5098,10 @@ export function LiveOsmMap({
                     if (onStorefrontSelect) onStorefrontSelect(null);
                     setDialogueStorefront(activeStreetBusiness);
                   }}
-                  className="h-9 px-3.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 hover:text-white border border-white/10"
+                  className="h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap transition-all bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 hover:text-white border border-white/10"
                   title={`Talk to ${activeStreetBusiness.name}`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-amber-400" />
+                  <MessageSquare className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>Talk</span>
                 </button>
 
@@ -4935,6 +5115,7 @@ export function LiveOsmMap({
                   }}
                   className="h-9 w-9 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-colors shrink-0"
                   title="Share Link"
+                  aria-label="Share 3D map link"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                 </button>
@@ -4943,7 +5124,8 @@ export function LiveOsmMap({
               {/* Dynamic Walk Mode Controls Bar — Clean, integrated, non-intrusive */}
               {isWalkMode && (
                 <div className="flex items-center justify-center gap-2 pt-1 border-t border-neutral-800/70 text-[10px] text-amber-300 font-mono">
-                  <span>🚶 W/S walk · A/D turn · Shift sprint · ESC exit walk</span>
+                  <span className="sm:hidden">🕹️ Drag joystick above to walk &amp; turn · Tap Exit to leave</span>
+                  <span className="hidden sm:inline">🚶 W/S walk · A/D turn · Shift sprint · ESC exit walk</span>
                 </div>
               )}
             </div>
@@ -5004,12 +5186,20 @@ export function LiveOsmMap({
             {/* Dynamic Walk Mode Controls Bar */}
             {isWalkMode && (
               <div className="flex items-center justify-center gap-2 pt-1 border-t border-neutral-800/70 text-[10px] text-amber-300 font-mono">
-                <span>🚶 W/S walk · A/D turn · Shift sprint · ESC exit walk</span>
+                <span className="sm:hidden">🕹️ Drag joystick above to walk &amp; turn · Tap Exit to leave</span>
+                <span className="hidden sm:inline">🚶 W/S walk · A/D turn · Shift sprint · ESC exit walk</span>
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* MOBILE VIRTUAL JOYSTICK (Touch Walk Mode) */}
+      {isWalkMode && viewLevel === "street" && !activeStorefront && (
+        <div className="sm:hidden fixed bottom-44 left-4 z-30 pointer-events-auto">
+          <VirtualJoystick onMove={handleJoystickMove} />
+        </div>
+      )}
 
       {/* STOREFRONT SPATIAL DOSSIER DIALOGUE MODAL */}
       <StorefrontDialogueModal

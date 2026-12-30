@@ -23,6 +23,52 @@ export function createRoadTexture(): THREE.CanvasTexture {
     ctx.fillRect(x, y, 1.5, 1.5);
   }
 
+  // Worn tire tracks & darker tar seal patches
+  for (const tx of [145, 367]) {
+    const trackGrad = ctx.createLinearGradient(tx - 44, 0, tx + 44, 0);
+    trackGrad.addColorStop(0, "rgba(0,0,0,0)");
+    trackGrad.addColorStop(0.5, "rgba(6,8,12,0.28)");
+    trackGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = trackGrad;
+    ctx.fillRect(tx - 44, 0, 88, 512);
+  }
+
+  ctx.fillStyle = "rgba(8, 10, 14, 0.42)";
+  ctx.fillRect(72, 110, 96, 68);
+  ctx.fillRect(320, 310, 112, 74);
+
+  // Branching alligator & longitudinal asphalt cracks
+  const drawCrack = (sx: number, sy: number, ex: number, ey: number, segs: number, width: number) => {
+    const pts: Array<[number, number]> = [[sx, sy]];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      pts.push([
+        sx + (ex - sx) * t + (Math.random() - 0.5) * 18,
+        sy + (ey - sy) * t + (Math.random() - 0.5) * 14,
+      ]);
+    }
+    pts.push([ex, ey]);
+
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(4, 6, 10, 0.85)";
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(180, 190, 205, 0.16)";
+    ctx.lineWidth = Math.max(0.8, width * 0.4);
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px + 1, py + 1) : ctx.lineTo(px + 1, py + 1)));
+    ctx.stroke();
+  };
+
+  drawCrack(88, 0, 118, 512, 14, 2.2);
+  drawCrack(392, 0, 366, 512, 14, 2.0);
+  drawCrack(110, 195, 224, 250, 7, 1.6);
+  drawCrack(380, 345, 286, 408, 7, 1.5);
+  drawCrack(48, 410, 165, 455, 6, 1.4);
+
   // Dashed center road lane line
   ctx.strokeStyle = "rgba(245, 158, 11, 0.75)"; // Warm Indian yellow road marking
   ctx.lineWidth = 10;
@@ -134,15 +180,17 @@ export function createNeonSignTexture(
   ctx.roundRect(10, 10, 492, 108, 16);
   ctx.fill();
 
-  // Neon illuminated border
-  ctx.lineWidth = 4;
+  // Double-tube glowing neon border for crisp emissive bloom
+  ctx.lineWidth = 6;
   ctx.strokeStyle = isFeatured ? "#fb7185" : "#38bdf8";
   ctx.shadowColor = isFeatured ? "#e11d48" : "#0284c7";
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = 18;
   ctx.stroke();
 
-  // Reset shadow for crisp text
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#ffffff";
   ctx.shadowBlur = 0;
+  ctx.stroke();
 
   // Business Name
   ctx.font = "bold 34px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";

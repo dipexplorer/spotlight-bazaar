@@ -3,6 +3,17 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import {
+  MOONLIGHT_DIRECTION,
+  applySceneAtmosphereLights,
+  getProceduralEnvMap,
+  pbrStonePaver,
+} from "@/components/map3d/pbrMaterials";
 import {
   Compass,
   Eye,
@@ -65,6 +76,11 @@ export function PlotLive3DViewer({
     keyLight: THREE.DirectionalLight;
     fillLight: THREE.DirectionalLight;
     ambientLight: THREE.AmbientLight;
+    hemiLight: THREE.HemisphereLight;
+    nightBackdrop: THREE.Group;
+    composer: EffectComposer;
+    bloomPass: UnrealBloomPass;
+    dayEnvTexture: THREE.Texture;
     buildingGroup: THREE.Group | null;
     animId: number | null;
   } | null>(null);
@@ -91,7 +107,7 @@ export function PlotLive3DViewer({
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 300);
     camera.position.set(22, 15, 26);
 
-    // 3. WebGL Renderer
+    // 3. WebGL Renderer with ACES Filmic Tone Mapping & Studio PMREM IBL
     const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -99,9 +115,18 @@ export function PlotLive3DViewer({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 768 ? 1.5 : 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const dayEnvTexture = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+    scene.environment = isNightMode ? getProceduralEnvMap(true) : dayEnvTexture;
 
     // 4. OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -114,9 +139,12 @@ export function PlotLive3DViewer({
     controls.autoRotate = true;
     controls.autoRotateSpeed = 1.0;
 
-    // 5. Lighting
-    const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.4);
+    // 5. Studio Lighting + Hemisphere Bounce
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.1);
     scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.72);
+    scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.8);
     keyLight.position.set(30, 45, 25);
@@ -132,17 +160,13 @@ export function PlotLive3DViewer({
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.05);
     fillLight.position.set(-25, 20, -20);
     scene.add(fillLight);
 
-    // 6. Ground Apron & Architectural Plot Grid
+    // 6. Ground Apron & Textured Architectural Plot Curb
     const groundGeo = new THREE.BoxGeometry(32, 0.8, 28);
-    const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x18181b,
-      roughness: 0.88,
-      metalness: 0.1,
-    });
+    const groundMat = pbrStonePaver(0x1e2530, 6, 5, 0.14);
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.position.y = -0.4;
     groundMesh.receiveShadow = true;
@@ -150,17 +174,66 @@ export function PlotLive3DViewer({
 
     // Entrance curb line
     const curbGeo = new THREE.BoxGeometry(32, 0.15, 0.4);
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.7 });
+    const curbMat = pbrStonePaver(0x52525b, 8, 1, 0.1);
     const curbMesh = new THREE.Mesh(curbGeo, curbMat);
     curbMesh.position.set(0, 0.08, 13.8);
     scene.add(curbMesh);
+
+    // 7. Moonlit Night Sky Backdrop (Full Moon + Blue Lunar Corona + Starfield)
+    const nightBackdrop = new THREE.Group();
+    nightBackdrop.visible = isNightMode;
+    const moonDiscGeo = new THREE.SphereGeometry(2.6, 20, 20);
+    const moonDiscMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const moonDisc = new THREE.Mesh(moonDiscGeo, moonDiscMat);
+    const moonWorldPos = MOONLIGHT_DIRECTION.clone().multiplyScalar(82);
+    moonDisc.position.copy(moonWorldPos);
+    nightBackdrop.add(moonDisc);
+
+    const moonHaloGeo = new THREE.SphereGeometry(4.4, 18, 18);
+    const moonHaloMat = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.BackSide,
+    });
+    const moonHalo = new THREE.Mesh(moonHaloGeo, moonHaloMat);
+    moonHalo.position.copy(moonWorldPos);
+    nightBackdrop.add(moonHalo);
+
+    const starCount = 260;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const th = (i * 2.399963) % (Math.PI * 2);
+      const phi = 0.2 + ((i * 37) % 100) * 0.011;
+      const rad = 95;
+      starPositions[i * 3] = rad * Math.sin(phi) * Math.cos(th);
+      starPositions[i * 3 + 1] = Math.max(8, rad * Math.cos(phi));
+      starPositions[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(th);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xbfdbfe, size: 0.55, transparent: true, opacity: 0.85 });
+    nightBackdrop.add(new THREE.Points(starGeo, starMat));
+    scene.add(nightBackdrop);
+
+    // 8. Selective HDR Bloom Post-Processing (UnrealBloomPass + OutputPass)
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(width, height),
+      isNightMode ? 0.65 : 0.22,
+      0.42,
+      0.85
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
 
     // Animation Loop
     let animId = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
     };
     animate();
 
@@ -172,6 +245,11 @@ export function PlotLive3DViewer({
       keyLight,
       fillLight,
       ambientLight,
+      hemiLight,
+      nightBackdrop,
+      composer,
+      bloomPass,
+      dayEnvTexture,
       buildingGroup: null,
       animId,
     };
@@ -186,6 +264,7 @@ export function PlotLive3DViewer({
       threeRef.current.camera.aspect = w / h;
       threeRef.current.camera.updateProjectionMatrix();
       threeRef.current.renderer.setSize(w, h);
+      threeRef.current.composer.setSize(w, h);
     });
     ro.observe(container);
 
@@ -193,11 +272,19 @@ export function PlotLive3DViewer({
       ro.disconnect();
       cancelAnimationFrame(animId);
       controls.dispose();
+      dayEnvTexture.dispose();
+      composer.dispose();
       renderer.dispose();
       groundGeo.dispose();
       groundMat.dispose();
       curbGeo.dispose();
       curbMat.dispose();
+      moonDiscGeo.dispose();
+      moonDiscMat.dispose();
+      moonHaloGeo.dispose();
+      moonHaloMat.dispose();
+      starGeo.dispose();
+      starMat.dispose();
       threeRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -264,21 +351,35 @@ export function PlotLive3DViewer({
     if (!inst) return;
 
     if (isNightMode) {
-      inst.scene.background = new THREE.Color(0x060913);
-      inst.ambientLight.color.setHex(0x1e293b);
-      inst.ambientLight.intensity = 0.55;
-      inst.keyLight.color.setHex(0x38bdf8);
-      inst.keyLight.intensity = 0.65;
-      inst.fillLight.color.setHex(0x0284c7);
-      inst.fillLight.intensity = 0.45;
+      inst.scene.background = new THREE.Color(0x040d21);
+      inst.scene.environment = getProceduralEnvMap(true);
+      inst.nightBackdrop.visible = true;
+      inst.bloomPass.strength = 0.65;
+      inst.bloomPass.threshold = 0.78;
+      applySceneAtmosphereLights({
+        sun: inst.keyLight,
+        amb: inst.ambientLight,
+        hemi: inst.hemiLight,
+      }, true);
+      inst.fillLight.color.setHex(0x2563eb);
+      inst.fillLight.intensity = 0.72;
     } else {
       inst.scene.background = new THREE.Color(0x0d1117);
-      inst.ambientLight.color.setHex(0xdbeafe);
-      inst.ambientLight.intensity = 1.4;
-      inst.keyLight.color.setHex(0xfff7ed);
+      inst.scene.environment = inst.dayEnvTexture;
+      inst.nightBackdrop.visible = false;
+      inst.bloomPass.strength = 0.22;
+      inst.bloomPass.threshold = 0.88;
+      applySceneAtmosphereLights({
+        sun: inst.keyLight,
+        amb: inst.ambientLight,
+        hemi: inst.hemiLight,
+      }, false);
+      inst.keyLight.position.set(30, 45, 25);
       inst.keyLight.intensity = 2.8;
+      inst.ambientLight.intensity = 1.1;
+      inst.hemiLight.intensity = 0.72;
       inst.fillLight.color.setHex(0x38bdf8);
-      inst.fillLight.intensity = 1.0;
+      inst.fillLight.intensity = 1.05;
     }
   }, [isNightMode]);
 

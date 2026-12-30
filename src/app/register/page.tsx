@@ -15,13 +15,19 @@ import {
   Navigation,
   Phone,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   Store,
   UserCheck,
+  Zap,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/BrandIcons";
 import { CATEGORIES } from "@/lib/constants/categories";
 import { CATEGORY_PLOT_SPECS } from "@/lib/constants/categoryPlots";
-import { INITIAL_CITIES } from "@/lib/constants/initialCities";
+import {
+  INITIAL_CITIES,
+  resolveExpressPlotLocation,
+} from "@/lib/constants/initialCities";
 import { BusinessStorefront, CategoryId } from "@/types";
 import { saveLocalStorefront } from "@/lib/utils/localStorefront";
 import { supabase } from "@/lib/supabase/client";
@@ -48,9 +54,15 @@ const QUICK_PRICE_PRESETS = [
 ] as const;
 
 export default function RegisterPage() {
+  const [onboardingMode, setOnboardingMode] = useState<"express" | "full">("express");
   const [step, setStep] = useState<number>(1);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // 10-Second Express Mode State
+  const [expressShopInput, setExpressShopInput] = useState("");
+  const [expressCity, setExpressCity] = useState("");
+  const [expressPhone, setExpressPhone] = useState("");
 
   // Step 1 — Identity, Category & Exact India Coordinates
   const [name, setName] = useState("");
@@ -115,10 +127,13 @@ export default function RegisterPage() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Optional URL deep-link pre-fill (e.g. /register?city=mumbai)
+  // Optional URL deep-link pre-fill (e.g. /register?city=mumbai or /register?mode=full)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "full") {
+      setOnboardingMode("full");
+    }
     const cityParam = params.get("city");
     if (cityParam && cityParam.toLowerCase() !== "all") {
       const matched = INITIAL_CITIES.find(
@@ -127,6 +142,7 @@ export default function RegisterPage() {
           c.name.toLowerCase() === cityParam.toLowerCase()
       );
       if (matched) {
+        setExpressCity(matched.name);
         setCity(matched.name);
         setStateName(matched.state);
         setLat(matched.lat);
@@ -211,6 +227,104 @@ export default function RegisterPage() {
         : city.trim().length < 2
           ? "Enter your city or town name."
           : null;
+
+  const cleanExpressPhone = expressPhone.replace(/[^0-9]/g, "").slice(-10);
+  const isValidExpressPhone = /^[6-9]\d{9}$/.test(cleanExpressPhone);
+  const expressPreview = expressShopInput.trim().length >= 2
+    ? resolveExpressPlotLocation(expressShopInput, expressCity, cleanExpressPhone)
+    : null;
+
+  // Express 10-Second Submission Handler
+  const handleExpressSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    const rawShop = expressShopInput.trim();
+    if (rawShop.length < 2) {
+      setErrorMsg("Enter your business name (or paste your Google Maps link) to launch your 3D plot.");
+      return;
+    }
+    if (!isValidExpressPhone) {
+      setErrorMsg("Enter a valid 10-digit Indian WhatsApp mobile number starting with 6-9.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (ownerToken) {
+        headers.Authorization = `Bearer ${ownerToken}`;
+      }
+
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          mode: "express",
+          shop_input: rawShop,
+          city_name: expressCity || undefined,
+          whatsapp_phone: cleanExpressPhone,
+          owner_email: ownerSessionEmail || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Express claim failed. Please try again.");
+      }
+
+      const newStorefront: BusinessStorefront = {
+        id: data.id || `sb-${Date.now()}`,
+        slug: data.slug,
+        name: data.name || rawShop,
+        tagline: data.tagline || `Direct WhatsApp storefront in ${data.city_name || "India"}`,
+        category_id: data.category_id || "other-business",
+        city_name: data.city_name || expressCity || "Guwahati",
+        state_name: data.state_name || "India",
+        lat: Number(data.lat) || 26.2062,
+        lon: Number(data.lon) || 91.7292,
+        whatsapp_phone: data.whatsapp_phone || cleanExpressPhone,
+        google_maps_url: data.google_maps_url || undefined,
+        starting_price: data.starting_price || "Direct Quote",
+        is_verified: false,
+        is_featured: false,
+        total_views: 1,
+        total_leads: 0,
+        owner_email: data.owner_email || ownerSessionEmail || undefined,
+        portfolio: [],
+        created_at: new Date().toISOString(),
+      };
+
+      saveLocalStorefront(newStorefront);
+      setCreatedStorefront(newStorefront);
+      setIsShareModalOpen(true);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Switch from Express -> Full Builder while preserving entered fields
+  const switchToFullMode = () => {
+    setErrorMsg(null);
+    if (expressPreview && !name.trim()) {
+      setName(expressPreview.businessName);
+      setCategory(expressPreview.categoryId);
+      setCity(expressPreview.cityName);
+      setStateName(expressPreview.stateName);
+      setLat(expressPreview.lat);
+      setLon(expressPreview.lon);
+      setLocationLabel(`${expressPreview.cityName}, ${expressPreview.stateName}`);
+      if (expressPreview.googleMapsUrl) {
+        setGoogleMapsUrl(expressPreview.googleMapsUrl);
+      }
+    }
+    if (cleanExpressPhone && !whatsapp.trim()) {
+      setWhatsapp(cleanExpressPhone);
+    }
+    setOnboardingMode("full");
+  };
 
   // Submission Handler
   const handleSubmit = async () => {
@@ -335,11 +449,12 @@ export default function RegisterPage() {
             </Link>
 
             <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 tabular-nums">
-              Step {step} of {STEPS.length}
+              {onboardingMode === "express" ? "10-Sec Express" : `Step ${step} of ${STEPS.length}`}
             </span>
           </div>
 
-          {/* 3-Step Segmented Progress Bar */}
+          {/* 3-Step Segmented Progress Bar (Full Customization Mode Only) */}
+          {onboardingMode === "full" && (
           <nav aria-label="Registration steps" className="pb-3.5">
             <ol className="grid grid-cols-3 gap-2">
               {STEPS.map((s) => {
@@ -398,11 +513,52 @@ export default function RegisterPage() {
               })}
             </ol>
           </nav>
+          )}
         </div>
       </header>
 
       {/* Main Form Workspace */}
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
+        {/* Mode Switcher Bar */}
+        <div
+          role="tablist"
+          aria-label="Onboarding speed"
+          className="mb-6 p-1 rounded-xl bg-[#0c0c10] border border-white/10 grid grid-cols-2 gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={onboardingMode === "express"}
+            onClick={() => {
+              setErrorMsg(null);
+              setOnboardingMode("express");
+            }}
+            className={`min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+              onboardingMode === "express"
+                ? "bg-amber-500 text-neutral-950 shadow-sm"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            <span>10-Sec Express</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={onboardingMode === "full"}
+            onClick={switchToFullMode}
+            className={`min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+              onboardingMode === "full"
+                ? "bg-white/10 text-white border border-white/15"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>Full 3-Step Builder</span>
+          </button>
+        </div>
+
         {errorMsg && (
           <div
             role="alert"
@@ -413,8 +569,162 @@ export default function RegisterPage() {
           </div>
         )}
 
+        {/* ==================== 10-SECOND EXPRESS SETUP ==================== */}
+        {onboardingMode === "express" && (
+          <section aria-labelledby="express-heading" className="space-y-6">
+            <div className="rounded-2xl bg-[#0e1017] border border-amber-500/25 p-5 sm:p-7 shadow-[0_20px_60px_rgba(0,0,0,0.45)] space-y-6">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold tracking-wide text-amber-300 uppercase">
+                  <Sparkles className="w-3 h-3 text-amber-400" />
+                  <span>Free 3D Storefront · No Email Needed</span>
+                </div>
+                <h1
+                  id="express-heading"
+                  className="text-2xl sm:text-[30px] font-bold tracking-tight text-white leading-tight"
+                >
+                  Launch your 3D plot in 10 seconds
+                </h1>
+                <p className="text-sm text-neutral-300 leading-relaxed">
+                  Just share your shop name &amp; WhatsApp number. Your 3D storefront goes live on India&apos;s business map immediately.
+                </p>
+              </div>
+
+              <form onSubmit={handleExpressSubmit} className="space-y-5" noValidate>
+                {/* Field 1: Shop Name & City / Google Maps Link */}
+                <div className="space-y-2">
+                  <label
+                    htmlFor="express-shop"
+                    className="block text-sm font-semibold text-neutral-100"
+                  >
+                    1. Shop Name &amp; City (or Google Maps link){" "}
+                    <span className="text-amber-400">*</span>
+                  </label>
+                  <input
+                    id="express-shop"
+                    type="text"
+                    required
+                    value={expressShopInput}
+                    onChange={(e) => setExpressShopInput(e.target.value)}
+                    placeholder="e.g. 11th Avenue Cafe, Guwahati"
+                    maxLength={140}
+                    className="w-full min-h-[52px] px-4 rounded-xl bg-[#09090b] border border-white/15 text-sm sm:text-base text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-500/10 transition-all"
+                  />
+
+                  {/* Quick City Pills for 1-Tap Accuracy */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-neutral-400 mr-1">City:</span>
+                    {["Guwahati", "Jaipur", "Mumbai", "Bangalore", "Delhi NCR", "Kochi"].map((c) => {
+                      const active = (expressPreview?.cityName || expressCity) === c;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setExpressCity(c)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                            active
+                              ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+                              : "bg-white/[0.04] border-white/10 text-neutral-400 hover:text-white hover:border-white/25"
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {expressPreview && (
+                    <div className="flex items-center gap-1.5 text-xs text-emerald-300/90 pt-0.5">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                      <span>
+                        Spawning <strong className="text-white">{expressPreview.businessName}</strong> in{" "}
+                        <strong className="text-white">{expressPreview.cityName}</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Field 2: WhatsApp Number */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="express-whatsapp"
+                      className="block text-sm font-semibold text-neutral-100"
+                    >
+                      2. WhatsApp Number (for direct customer leads){" "}
+                      <span className="text-amber-400">*</span>
+                    </label>
+                    {isValidExpressPhone && (
+                      <span className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
+                        <Check className="w-3 h-3" />
+                        Valid
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-stretch rounded-xl bg-[#09090b] border border-white/15 focus-within:border-amber-400 focus-within:ring-4 focus-within:ring-amber-500/10 transition-all overflow-hidden">
+                    <span className="px-3.5 flex items-center text-sm font-semibold text-neutral-300 bg-white/[0.04] border-r border-white/10 tabular-nums">
+                      +91
+                    </span>
+                    <input
+                      id="express-whatsapp"
+                      type="tel"
+                      inputMode="numeric"
+                      required
+                      value={expressPhone}
+                      onChange={(e) => setExpressPhone(e.target.value)}
+                      placeholder="98765 43210"
+                      maxLength={14}
+                      className="flex-1 min-h-[52px] px-4 bg-transparent text-sm sm:text-base text-white placeholder:text-neutral-500 focus:outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  id="express-submit"
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full min-h-[54px] px-5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 active:scale-[0.99] disabled:from-neutral-800 disabled:to-neutral-800 disabled:text-neutral-500 text-neutral-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_6px_28px_rgba(245,158,11,0.28)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Launching Your 3D Plot…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Claim Free 3D Plot Now</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400">
+                <span className="inline-flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5 text-emerald-400" /> Zero commission
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5 text-emerald-400" /> Direct WhatsApp leads
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5 text-emerald-400" /> Customize anytime
+                </span>
+              </div>
+            </div>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={switchToFullMode}
+                className="text-xs sm:text-sm font-medium text-neutral-400 hover:text-amber-300 transition-colors underline underline-offset-4"
+              >
+                Want to drop an exact GPS pin &amp; enter rates yourself? Switch to Full 3-Step Setup →
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* ==================== STEP 1: PLOT IDENTITY & LOCATION ==================== */}
-        {step === 1 && (
+        {onboardingMode === "full" && step === 1 && (
           <section aria-labelledby="step1-heading" className="space-y-6">
             <div className="space-y-1.5">
               <h1
@@ -582,7 +892,7 @@ export default function RegisterPage() {
         )}
 
         {/* ==================== STEP 2: RATES, DIRECT CHANNELS & OWNER EMAIL ==================== */}
-        {step === 2 && (
+        {onboardingMode === "full" && step === 2 && (
           <section aria-labelledby="step2-heading" className="space-y-6">
             <div className="space-y-1.5">
               <h1
@@ -829,7 +1139,7 @@ export default function RegisterPage() {
         )}
 
         {/* ==================== STEP 3: REVIEW & CLAIM PLOT ==================== */}
-        {step === 3 && (
+        {onboardingMode === "full" && step === 3 && (
           <section aria-labelledby="step3-heading" className="space-y-6">
             <div className="space-y-1.5">
               <h1

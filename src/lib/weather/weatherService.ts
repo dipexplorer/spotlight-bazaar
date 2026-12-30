@@ -40,7 +40,7 @@ const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 export function interpretWmoCode(
   code: number,
   isDay: boolean,
-  tempC: number
+  _tempC?: number
 ): Pick<WeatherTelemetry, "conditionText" | "conditionIcon" | "isRaining" | "isFoggy" | "isOvercast" | "visuals"> {
   // Clear sky
   if (code === 0 || code === 1) {

@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { createTreeMesh, createStreetLightMesh } from "@/components/map/osm3dBuildings";
+import {
+  pbrAsphalt,
+  pbrCrackedAsphalt,
+  pbrStonePaver,
+  pbrTurf,
+} from "./pbrMaterials";
 
 /**
  * Photorealistic Architectural Terrain Skirt & Landscaped Verge
@@ -16,24 +22,12 @@ export function createPlotTerrainApron(roadLength: number, roadAngle: number): T
   const group = new THREE.Group();
   group.name = "photorealistic_terrain_apron";
 
-  // Shared Materials
-  const turfMat = new THREE.MeshStandardMaterial({
-    color: 0x223c1d, // Natural dark Indian earth & lawn turf
-    roughness: 0.92,
-    metalness: 0.05,
-    flatShading: true,
-  });
+  // Shared Materials (PBR Texture Mapped)
+  const turfMat = pbrTurf(0x223c1d, 6, 6);
 
-  const vergeMat = new THREE.MeshStandardMaterial({
-    color: 0x475569, // Roadside gravel & paving verge
-    roughness: 0.85,
-    metalness: 0.1,
-  });
+  const vergeMat = pbrCrackedAsphalt(0x475569, 1, 6, { roadMarkings: false, roughness: 0.9 });
 
-  const soilMat = new THREE.MeshStandardMaterial({
-    color: 0x3d3024, // Rich loam soil beds along sidewalk borders
-    roughness: 0.95,
-  });
+  const soilMat = pbrAsphalt(0x3d3024, 3, 3);
 
   // 1. Manicured Commercial Plot Parcel Skirt (46m x 52m directly framing the villa & courtyard)
   // Perfectly sized to the commercial plot boundary so the surrounding real satellite terrain wraps naturally
@@ -46,7 +40,7 @@ export function createPlotTerrainApron(roadLength: number, roadAngle: number): T
   group.add(skirtMesh);
 
   // Modern perimeter curbing around the commercial parcel
-  const curbBoundaryMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+  const curbBoundaryMat = pbrStonePaver(0x334155, 8, 1, 0.12);
   const curbBorderGeo = new THREE.BoxGeometry(plotWidth + 0.4, 0.12, 0.3);
   const curbBorderMesh = new THREE.Mesh(curbBorderGeo, curbBoundaryMat);
   curbBorderMesh.position.set(0, 0.04, 7.0 + plotLength / 2);
